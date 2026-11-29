@@ -686,6 +686,12 @@ td:last-child, th:last-child { padding-right: 20px; }
           </div>
           <div id="self-study-fields" class="self-study-fields" hidden></div>
         </div>
+        <div class="settings-group compact-group">
+          <div class="setting-row">
+            <div><label for="remark-toggle">包含备注课程</label><small>关闭后不生成表底备注的全天日程</small></div>
+            <label class="switch"><input id="remark-toggle" type="checkbox" checked><span></span></label>
+          </div>
+        </div>
       </aside>
 
       <section class="content-area" aria-live="polite">
@@ -1910,6 +1916,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var mode = options.mode === 'recurring' ? 'recurring' : 'expanded';
     var reminder = options.reminder ? Number(options.reminderMinutes || 10) : 0;
     if (reminder && [5, 10, 15, 20, 30].indexOf(reminder) < 0) reminder = 10;
+    var includeRemarks = options.includeRemarks !== false;
     var stamp = options.dtstamp || utcStamp();
     var semester = result.semester || mondayInfo.date;
     var selfStudyBlocks = createSelfStudyBlocks(result, options.selfStudy);
@@ -2016,7 +2023,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
 
     var courseEventCount = usedUIDs.size;
-    (result.remarks || []).forEach(function (item, remarkIndex) {
+    (includeRemarks ? (result.remarks || []) : []).forEach(function (item, remarkIndex) {
       weekRuns(item.weeks).forEach(function (run) {
         var startDate = addDays(monday, (run[0] - 1) * 7);
         var endDate = addDays(monday, run[1] * 7);
@@ -2075,6 +2082,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       eventCount: usedUIDs.size,
       courseEventCount: courseEventCount,
       remarkEventCount: remarkEvents.length,
+      includeRemarks: includeRemarks,
       instanceCount: courseEvents.length,
       uids: Array.from(usedUIDs),
       firstMonday: mondayInfo.date,
@@ -2117,7 +2125,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var physicalLines = calendar.ics.split('\r\n');
     add('75 字节折行', physicalLines.every(function (line) { return utf8Length(line) <= 75; }), '所有物理行不超过 75 字节');
     add('课程 DESCRIPTION 两行', calendar.events.length > 0 && calendar.ics.indexOf('DESCRIPTION:') >= 0, '课程事件仅教师与周次两项');
-    if (result.remarks && result.remarks.length) {
+    if (calendar.includeRemarks !== false && result.remarks && result.remarks.length) {
       add('备注课程写成全天日程', calendar.remarkEventCount === calendar.remarkEvents.length && calendar.remarkEventCount > 0, result.remarks.length + ' 门，' + calendar.remarkEventCount + ' 个跨周全天日程');
     }
     return checks;
@@ -2280,7 +2288,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       selfStudy: {
         enabled: $('self-study-toggle').checked,
         locations: selfStudyLocations()
-      }
+      },
+      includeRemarks: $('remark-toggle').checked
     };
   }
 
@@ -2621,7 +2630,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       return '<div class="rank-row"><span class="rank-no">' + (index + 1) + '</span><span class="rank-name" title="' + escapeHTML(room.name) + '">' + escapeHTML(room.name) + '</span><span class="rank-time">' + room.visits + ' 次</span><div class="rank-track"><div class="rank-fill" style="width:' + width + '%"></div></div></div>';
     }).join('') : '<span class="summary-empty">暂无教室信息</span>';
     $('room-rank-foot').textContent = summary.roomCount > 5 ? '共 ' + summary.roomCount + ' 间教室' : '';
-    var remarks = state.result.remarks || [];
+    var includeRemarks = state.calendar && state.calendar.includeRemarks !== false;
+    var remarks = includeRemarks ? (state.result.remarks || []) : [];
     var remarkEventCount = state.calendar && state.calendar.remarkEventCount || 0;
     $('remark-courses').hidden = !remarks.length;
     $('remark-count').textContent = remarks.length ? remarks.length + ' 门 · ' + remarkEventCount + ' 个全天日程' : '';
@@ -2925,7 +2935,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
 
   function renderAnomalies() {
-    var anomalies = state.result.anomalies;
+    var includeRemarks = state.calendar && state.calendar.includeRemarks !== false;
+    var anomalies = (state.result.anomalies || []).filter(function (item) {
+      return includeRemarks || !(item && item.remarkIndex !== undefined && item.remarkIndex !== null);
+    });
     $('anomaly-count').textContent = anomalies.length + ' 条';
     $('anomaly-list').innerHTML = anomalies.length ? anomalies.map(function (item) {
       var message = escapeHTML(item.message || item);
@@ -3899,6 +3912,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       $('self-study-fields').hidden = !$('self-study-toggle').checked;
       regenerateCalendar();
     });
+    $('remark-toggle').addEventListener('change', regenerateCalendar);
     $('self-study-fields').addEventListener('input', regenerateCalendar);
     $('restore-button').addEventListener('click', restoreOriginal);
     bindBlockEditing($('details-body'));
