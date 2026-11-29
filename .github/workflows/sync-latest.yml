@@ -1,0 +1,37 @@
+name: Sync remark toggle build
+
+on:
+  push:
+    paths:
+      - '.sync/trigger'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply latest bundle
+        env:
+          BUNDLE_URL: https://aka.doubaocdn.com/s/Xez6WhKMMz
+        run: |
+          set -e
+          curl -fsSL "$BUNDLE_URL" -o /tmp/kb.bundle
+          git bundle verify /tmp/kb.bundle
+          git fetch /tmp/kb.bundle main
+          git checkout FETCH_HEAD -- index.html guide.html README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html guide.html README.md
+          git commit -m "Deploy remark toggle build"
+          git push origin HEAD:main
+      - name: Remove one-time sync files
+        run: |
+          set -e
+          git rm .sync/trigger .github/workflows/sync-latest.yml
+          git commit -m "Remove one-time sync workflow"
+          git push origin HEAD:main
