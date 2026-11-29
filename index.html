@@ -392,9 +392,17 @@ select { width: 100%; border: 1px solid var(--input-line); border-radius: 9px; b
 .remark-list { display: grid; gap: 7px; margin-top: 10px; }
 .remark-item { display: flex; align-items: flex-start; gap: 9px; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 9px; background: var(--panel-subtle); }
 .remark-type { flex: 0 0 auto; padding: 2px 6px; border-radius: 5px; background: var(--primary-soft); color: var(--primary); font-size: 9px; font-weight: 600; line-height: 1.6; white-space: nowrap; }
-.remark-body { min-width: 0; }
+.remark-body { min-width: 0; flex: 1 1 auto; }
 .remark-body strong { display: block; color: var(--ink-soft); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 .remark-body small { display: block; margin-top: 1px; color: var(--muted); font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.remark-fix { flex: 0 0 auto; padding: 2px 5px; border: 0; border-radius: 5px; background: transparent; color: var(--primary); font: inherit; font-size: 9px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.remark-fix:hover { background: var(--primary-soft); }
+.monday-memory { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.monday-memory span { min-width: 0; flex: 1 1 auto; }
+.monday-memory.warning { color: var(--amber-ink); }
+.monday-memory.saved { color: var(--green); }
+.text-button { flex: 0 0 auto; padding: 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.text-button:hover { text-decoration: underline; }
 
 .week-picker { padding: 14px 20px 2px; }
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
@@ -640,12 +648,16 @@ td:last-child, th:last-child { padding-right: 20px; }
         </div>
 
         <div class="settings-group">
-          <label class="field-label" for="first-monday">首周周一</label>
+          <label class="field-label" for="first-monday">第 1 周周一（按校历）</label>
           <div class="date-control">
             <span id="monday-display" class="date-display" aria-hidden="true">2026年9月7日</span>
             <input class="date-input" id="first-monday" type="date" value="2026-09-07">
           </div>
-          <p id="monday-hint" class="field-hint">非周一自动吸附到当周周一。</p>
+          <p id="monday-hint" class="field-hint">每个学期不同，按学校校历选择；非周一自动吸附。</p>
+          <div id="monday-memory" class="monday-memory" hidden>
+            <span id="monday-memory-text"></span>
+            <button id="monday-confirm" class="text-button" type="button">记住此日期</button>
+          </div>
         </div>
 
         <div class="settings-group compact-group">
@@ -775,7 +787,7 @@ td:last-child, th:last-child { padding-right: 20px; }
                 <div id="remark-courses" class="remark-courses" hidden>
                   <div class="rank-head"><h4>备注课程</h4><span id="remark-count"></span></div>
                   <div id="remark-list" class="remark-list"></div>
-                  <p class="rank-foot">备注里只有课程名和周次，没有具体节次；会按连续周次写成横跨的全天日程。</p>
+                  <p class="rank-foot">备注里只有课程名和周次；有连续周次的写成横跨的全天日程，没写周次的只列出。</p>
                 </div>
               </div>
             </div>
@@ -831,6 +843,23 @@ td:last-child, th:last-child { padding-right: 20px; }
       <p id="edit-weeks-note" class="editor-note"></p>
       <p id="editor-error" class="editor-error" role="alert" hidden></p>
       <div class="dialog-actions"><button id="editor-cancel" class="button secondary" type="button">取消</button><button class="button primary" type="submit">保存修改</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="remark-editor" class="block-editor" aria-labelledby="remark-editor-title">
+    <form id="remark-editor-form">
+      <div class="dialog-heading"><h2 id="remark-editor-title">补备注课程周次</h2><button id="remark-editor-close" class="icon-button" type="button" aria-label="关闭">×</button></div>
+      <input id="remark-editor-index" type="hidden">
+      <div class="editor-grid">
+        <label class="editor-field wide">备注课程<input id="remark-edit-name" disabled></label>
+        <label class="editor-field">教师<input id="remark-edit-teacher" disabled></label>
+        <label class="editor-field">类型<input id="remark-edit-type" disabled></label>
+        <label class="editor-field">起始周<input id="remark-edit-start-week" type="number" min="1" max="60" required></label>
+        <label class="editor-field">结束周<input id="remark-edit-end-week" type="number" min="1" max="60" required></label>
+      </div>
+      <p class="editor-note">补上周次后，会生成横跨这些周次的全天日程。</p>
+      <p id="remark-editor-error" class="editor-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button id="remark-editor-cancel" class="button secondary" type="button">取消</button><button class="button primary" type="submit">保存周次</button></div>
     </form>
   </dialog>
 
@@ -1226,6 +1255,19 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return items;
   }
 
+  function remarkWeekAnomalies(remarks) {
+    return (remarks || []).map(function (item, index) {
+      if (item.weeks && item.weeks.length) return null;
+      var who = item.teacher ? '（教师：' + item.teacher + '）' : '';
+      return {
+        type: 'remark-weeks',
+        message: '备注课程“' + item.name + '”' + who + '没有写周次，未生成全天日程。',
+        remarkIndex: index,
+        remarkName: item.name
+      };
+    }).filter(Boolean);
+  }
+
   function looksLikeCode(value) {
     return /^(?:\([^)]*\))?[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)+$/.test(value);
   }
@@ -1395,7 +1437,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   function recalculateResult(result) {
     var blocks = result.blocks;
-    var anomalies = (result.anomalies || []).filter(function (a) { return a.type !== 'location'; });
+    var anomalies = (result.anomalies || []).filter(function (a) { return a.type !== 'location' && a.type !== 'remark-weeks'; });
     var locationWarnings = new Set();
     blocks.forEach(function (b) {
       if (b.location) return;
@@ -1408,6 +1450,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         blockId: b.id
       });
     });
+    anomalies = anomalies.concat(remarkWeekAnomalies(result.remarks));
     result.anomalies = anomalies;
     result.courses = courseList(blocks);
     result.conflicts = findConflicts(blocks);
@@ -1476,6 +1519,25 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return block;
   }
 
+  function updateRemark(result, remarkIndex, changes) {
+    changes = changes || {};
+    var index = Number(remarkIndex);
+    var item = (result.remarks || [])[index];
+    if (!item) throw new KBError('REMARK_NOT_FOUND', '没有找到要修改的备注课程。');
+    var first = Number(changes.startWeek);
+    var last = Number(changes.endWeek);
+    if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last < first || last > 60) {
+      throw new KBError('INVALID_REMARK_WEEKS', '备注周次无效，起始周和结束周应在 1–60 周内，且起始周不能晚于结束周。');
+    }
+    var weeks = [];
+    for (var w = first; w <= last; w++) weeks.push(w);
+    item.weeks = weeks;
+    item.weeksRaw = weeks.join(',') + '周';
+    item.edited = true;
+    recalculateResult(result);
+    return item;
+  }
+
   function createSelfStudyBlocks(result, config) {
     if (!config || !config.enabled) return [];
     var locations = config.locations || {};
@@ -1530,7 +1592,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var monday = normalizeMonday(options.firstMonday || DEFAULT_MONDAY);
     var semester = detectSemester(rows, header.row, monday.date);
     var remarks = extractRemarks(rows, header);
-    var anomalies = [];
+    var anomalies = remarkWeekAnomalies(remarks);
     var periods = [];
     var periodMap = new Map();
     var parsedTimeCount = 0;
@@ -2075,6 +2137,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     parseRows: parseRows,
     parseWorkbook: parseWorkbook,
     updateBlock: updateBlock,
+    updateRemark: updateRemark,
     recalculateResult: recalculateResult,
     summarizeSemester: summarizeSemester,
     createSelfStudyBlocks: createSelfStudyBlocks,
@@ -2096,6 +2159,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  var MONDAY_MAP_KEY = 'kb-first-monday-map';
   var state = {
     file: null,
     buffer: null,
@@ -2107,7 +2171,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     busy: false,
     toastTimer: null,
     batchCollector: null,
-    batchActive: false
+    batchActive: false,
+    mondayEdited: false
   };
   var lightPalette = [
     ['#756bd0', '#eeecfb'], ['#338a78', '#e8f5f1'], ['#bb7840', '#fff1e6'],
@@ -2240,6 +2305,101 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('monday-display').textContent = match ? Number(match[1]) + '年' + Number(match[2]) + '月' + Number(match[3]) + '日' : '选择日期';
   }
 
+  function readMondayMap() {
+    try {
+      var raw = localStorage.getItem(MONDAY_MAP_KEY);
+      var map = raw ? JSON.parse(raw) : {};
+      return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+    } catch (_) { return {}; }
+  }
+
+  function savedMonday(semester) {
+    return semester ? (readMondayMap()[semester] || '') : '';
+  }
+
+  function rememberMonday(semester, value) {
+    if (!semester) return '';
+    var normalized;
+    try { normalized = KB.normalizeMonday(value).date; } catch (_) { return ''; }
+    if (mondayMismatch(semester, normalized)) return '';
+    var map = readMondayMap();
+    map[semester] = normalized;
+    var keys = Object.keys(map).sort();
+    while (keys.length > 12) delete map[keys.shift()];
+    try { localStorage.setItem(MONDAY_MAP_KEY, JSON.stringify(map)); } catch (_) {}
+    return normalized;
+  }
+
+  function semesterDateWindow(semester) {
+    var match = /^(\d{4})-(\d{4})-([12])$/.exec(semester || '');
+    if (!match) return null;
+    return Number(match[3]) === 1
+      ? { year: Number(match[1]), from: 6, to: 10 }
+      : { year: Number(match[2]), from: 0, to: 4 };
+  }
+
+  function mondayMismatch(semester, value) {
+    var window = semesterDateWindow(semester);
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+    if (!window || !match) return false;
+    var year = Number(match[1]);
+    var month = Number(match[2]) - 1;
+    return year !== window.year || month < window.from || month > window.to;
+  }
+
+  function updateMondayMemory() {
+    var box = $('monday-memory');
+    var text = $('monday-memory-text');
+    var button = $('monday-confirm');
+    if (!state.result || !state.result.semester) {
+      box.hidden = true;
+      return;
+    }
+    var semester = state.result.semester;
+    var current = state.calendar ? state.calendar.firstMonday : ($('first-monday').value || '');
+    var saved = savedMonday(semester);
+    box.hidden = false;
+    box.classList.remove('warning', 'saved');
+    if (saved) {
+      if (mondayMismatch(semester, current)) {
+        text.textContent = '当前首周 ' + current + ' 与 ' + semester + ' 不符；已记住的是 ' + saved + '，请按校历修改。';
+        box.classList.add('warning');
+        button.hidden = true;
+      } else {
+        text.textContent = '已记住 ' + semester + ' 首周：' + saved + '。改日期会自动更新。';
+        box.classList.add('saved');
+        button.hidden = true;
+      }
+    } else {
+      if (mondayMismatch(semester, current)) {
+        text.textContent = '当前首周 ' + current + ' 与 ' + semester + ' 不符，请按校历修改。';
+        box.classList.add('warning');
+        button.hidden = true;
+      } else {
+        text.textContent = semester + ' 首周未确认，请按校历核对。';
+        box.classList.add('warning');
+        button.hidden = false;
+        button.textContent = '记住此日期';
+      }
+    }
+  }
+
+  function confirmMonday() {
+    var semester = state.result && state.result.semester;
+    if (!semester) return;
+    var saved = rememberMonday(semester, $('first-monday').value);
+    if (!saved) {
+      toast(mondayMismatch(semester, $('first-monday').value)
+        ? '日期与学期不符，未记住；请按校历修改'
+        : '日期无效，无法记住');
+      return;
+    }
+    $('first-monday').value = saved;
+    syncMondayDisplay();
+    toast('已记住 ' + semester + ' 首周：' + saved);
+    processWorkbook();
+  }
+
   function processWorkbook() {
     if (!state.buffer || state.busy) return;
     clearError();
@@ -2248,13 +2408,31 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       try {
         var options = currentOptions();
         var result = KB.parseWorkbook(state.buffer.slice(0), options);
+        if (!state.mondayEdited && result.semester) {
+          var saved = savedMonday(result.semester);
+          if (saved && saved !== options.firstMonday) {
+            options.firstMonday = saved;
+            result.firstMonday = saved;
+            result.mondayAdjusted = false;
+            result.mondayMessage = '';
+            $('first-monday').value = saved;
+            syncMondayDisplay();
+          }
+        }
         var calendar = KB.buildCalendar(result, options);
         state.originalResult = cloneData(result);
         state.result = result;
         state.calendar = calendar;
+        if (state.mondayEdited && result.semester) {
+          rememberMonday(result.semester, calendar.firstMonday);
+          $('first-monday').value = calendar.firstMonday;
+          syncMondayDisplay();
+        }
+        state.mondayEdited = false;
         if (!state.selectedWeek || state.selectedWeek > result.maxWeek) state.selectedWeek = 1;
         renderAll();
       } catch (error) {
+        state.mondayEdited = false;
         showError(error);
       } finally {
         setBusy(false);
@@ -2318,10 +2496,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       $('monday-hint').textContent = calendar.mondayMessage;
       $('monday-hint').classList.add('notice');
     } else {
-      $('monday-hint').textContent = '非周一自动吸附到当周周一。';
+      $('monday-hint').textContent = '每个学期不同，按学校校历选择；非周一自动吸附。';
       $('monday-hint').classList.remove('notice');
     }
     syncMondayDisplay();
+    updateMondayMemory();
     renderStats();
     renderNotices();
     renderWeekPreview();
@@ -2446,13 +2625,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var remarkEventCount = state.calendar && state.calendar.remarkEventCount || 0;
     $('remark-courses').hidden = !remarks.length;
     $('remark-count').textContent = remarks.length ? remarks.length + ' 门 · ' + remarkEventCount + ' 个全天日程' : '';
-    $('remark-list').innerHTML = remarks.length ? remarks.map(function (item) {
+    $('remark-list').innerHTML = remarks.length ? remarks.map(function (item, index) {
       var type = (item.type || '备注').replace(/课程$/, '');
       var meta = [];
       if (item.days && item.days.length) meta.push(item.days.map(function (day) { return WEEK_NAMES[day].replace('星期', '周'); }).join('、'));
       if (item.teacher) meta.push(item.teacher);
-      meta.push(item.weeks && item.weeks.length ? KB.formatWeeks(item.weeks) : (item.weeksRaw || '周次未写'));
-      return '<div class="remark-item" title="' + escapeHTML(item.raw) + '"><span class="remark-type">' + escapeHTML(type) + '</span><div class="remark-body"><strong>' + escapeHTML(item.name) + '</strong><small>' + escapeHTML(meta.join(' · ')) + '</small></div></div>';
+      var hasWeeks = item.weeks && item.weeks.length > 0;
+      meta.push(hasWeeks ? KB.formatWeeks(item.weeks) : (item.weeksRaw || '周次未写'));
+      if (!hasWeeks) meta.push('未生成全天日程');
+      return '<div class="remark-item" title="' + escapeHTML(item.raw) + '"><span class="remark-type">' + escapeHTML(type) + '</span><div class="remark-body"><strong>' + escapeHTML(item.name) + '</strong><small>' + escapeHTML(meta.join(' · ')) + '</small></div><button type="button" class="remark-fix" data-remark-index="' + index + '">' + (hasWeeks ? '改周次' : '补周次') + '</button></div>';
     }).join('') : '';
   }
 
@@ -2500,6 +2681,52 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if (typeof dialog.close === 'function') dialog.close();
     else dialog.removeAttribute('open');
     $('editor-error').hidden = true;
+  }
+
+  function openRemarkEditor(index) {
+    var item = state.result && state.result.remarks ? state.result.remarks[Number(index)] : null;
+    if (!item) {
+      toast('没有找到对应的备注课程');
+      return;
+    }
+    $('remark-editor-index').value = String(index);
+    $('remark-edit-name').value = item.name;
+    $('remark-edit-teacher').value = item.teacher || '—';
+    $('remark-edit-type').value = item.type || '备注';
+    var hasWeeks = item.weeks && item.weeks.length > 0;
+    $('remark-edit-start-week').value = hasWeeks ? item.weeks[0] : 1;
+    $('remark-edit-end-week').value = hasWeeks ? item.weeks[item.weeks.length - 1] : 1;
+    $('remark-editor-title').textContent = hasWeeks ? '修改备注课程周次' : '补备注课程周次';
+    $('remark-editor-error').hidden = true;
+    var dialog = $('remark-editor');
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    $('remark-edit-start-week').focus();
+  }
+
+  function closeRemarkEditor() {
+    var dialog = $('remark-editor');
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+    $('remark-editor-error').hidden = true;
+  }
+
+  function saveRemark(event) {
+    event.preventDefault();
+    var index = Number($('remark-editor-index').value);
+    try {
+      KB.updateRemark(state.result, index, {
+        startWeek: Number($('remark-edit-start-week').value),
+        endWeek: Number($('remark-edit-end-week').value)
+      });
+      state.calendar = KB.buildCalendar(state.result, currentOptions());
+      closeRemarkEditor();
+      renderAll();
+      toast('备注课程周次已更新');
+    } catch (error) {
+      $('remark-editor-error').textContent = error.message;
+      $('remark-editor-error').hidden = false;
+    }
   }
 
   function saveBlock(event) {
@@ -2702,6 +2929,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('anomaly-count').textContent = anomalies.length + ' 条';
     $('anomaly-list').innerHTML = anomalies.length ? anomalies.map(function (item) {
       var message = escapeHTML(item.message || item);
+      if (item && item.remarkIndex !== undefined && item.remarkIndex !== null) {
+        return '<button type="button" class="anomaly-item action" data-anomaly-remark-index="' + escapeHTML(item.remarkIndex) + '"><span class="anomaly-text">' + message + '</span><span class="anomaly-jump">补周次</span></button>';
+      }
       if (!item || !item.blockId) return '<div class="anomaly-item"><span class="anomaly-text">' + message + '</span></div>';
       return '<button type="button" class="anomaly-item action" data-anomaly-block-id="' + escapeHTML(item.blockId) + '"><span class="anomaly-text">' + message + '</span><span class="anomaly-jump">定位并修改</span></button>';
     }).join('') : '<div class="anomaly-none">没有发现格式、周次或地点异常。</div>';
@@ -3644,9 +3874,21 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
     $('first-monday').addEventListener('input', syncMondayDisplay);
     $('first-monday').addEventListener('change', function () {
+      state.mondayEdited = true;
       syncMondayDisplay();
+      if (state.result && state.result.semester) {
+        var remembered = rememberMonday(state.result.semester, $('first-monday').value);
+        if (remembered) {
+          $('first-monday').value = remembered;
+          syncMondayDisplay();
+          toast('已记住 ' + state.result.semester + ' 首周：' + remembered);
+        } else if (mondayMismatch(state.result.semester, $('first-monday').value)) {
+          toast('日期与学期不符，未记住；请按校历修改');
+        }
+      }
       processWorkbook();
     });
+    $('monday-confirm').addEventListener('click', confirmMonday);
     $('merge-toggle').addEventListener('change', processWorkbook);
     $('reminder-toggle').addEventListener('change', function () {
       $('reminder-minutes').disabled = !$('reminder-toggle').checked;
@@ -3661,13 +3903,25 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('restore-button').addEventListener('click', restoreOriginal);
     bindBlockEditing($('details-body'));
     bindBlockEditing($('week-grid'));
+    $('remark-list').addEventListener('click', function (event) {
+      var target = event.target.closest('[data-remark-index]');
+      if (target) openRemarkEditor(target.dataset.remarkIndex);
+    });
     $('anomaly-list').addEventListener('click', function (event) {
+      var remark = event.target.closest('[data-anomaly-remark-index]');
+      if (remark) {
+        openRemarkEditor(remark.dataset.anomalyRemarkIndex);
+        return;
+      }
       var target = event.target.closest('[data-anomaly-block-id]');
       if (target) locateAnomalyBlock(target.dataset.anomalyBlockId);
     });
     $('block-editor-form').addEventListener('submit', saveBlock);
     $('editor-close').addEventListener('click', closeBlockEditor);
     $('editor-cancel').addEventListener('click', closeBlockEditor);
+    $('remark-editor-form').addEventListener('submit', saveRemark);
+    $('remark-editor-close').addEventListener('click', closeRemarkEditor);
+    $('remark-editor-cancel').addEventListener('click', closeRemarkEditor);
     $('edit-start-week').addEventListener('input', function () { editorWeeksTouched = true; });
     $('edit-end-week').addEventListener('input', function () { editorWeeksTouched = true; });
     document.querySelectorAll('.tab').forEach(function (tab) { tab.addEventListener('click', function () { switchTab(tab.dataset.tab); }); });
