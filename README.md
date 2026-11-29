@@ -154,7 +154,7 @@ fs.writeFileSync('xskb.ics', calendar.ics, 'utf8');
 ```bash
 python build.py                  # 生成课表日历-单文件.html
 node tests/run-tests.js          # 116 项核心断言
-node tests/ui-static-tests.js    # 52 项界面静态约束
+node tests/ui-static-tests.js    # 53 项界面静态约束
 node tests/feature-tests.js      # 281 项编辑、自习与统计断言
 node tests/compare-reference.js  # 单独比对真实课表与标准答案
 ```

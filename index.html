@@ -3886,6 +3886,18 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       applyTheme(next[themeMode]);
     });
     $('first-monday').addEventListener('input', syncMondayDisplay);
+    // 桌面端原生 date 输入被透明覆盖且去掉了外观，点框不会自动弹日历；
+    // 在点击手势里显式唤起。触摸设备保持系统原生行为，避免重复弹窗。
+    $('first-monday').addEventListener('click', function () {
+      var input = $('first-monday');
+      if (typeof input.showPicker !== 'function') return;
+      if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
+      try {
+        input.showPicker();
+      } catch (error) {
+        /* 浏览器策略不允许时退回原生点击行为 */
+      }
+    });
     $('first-monday').addEventListener('change', function () {
       state.mondayEdited = true;
       syncMondayDisplay();
