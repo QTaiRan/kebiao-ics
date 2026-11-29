@@ -61,6 +61,7 @@ vendor/xlsx.full.min.js
 - 早八：第 1 节有课的天数，以及占全部有课日的比例。
 - 晚课：第 9 节及以后有课的天数，以及占全部有课日的比例。
 - 另显示日均上课时长、最早开始和最晚下课时间。
+- 「课时最多的课」和「教室排行」默认各显示前 5 条，标题右侧的「展开全部（N）」可展开全部条目，展开后按课时 / 次数从多到少排列，点「收起」恢复前 5 条。
 
 真实 2026-2027-1 课表：总时长 20,700 分钟（345 小时 0 分钟），有课 77 / 119 天（64.7%），25 间教室，早八 22 天（28.6%），晚课 31 天（40.3%）。
 
@@ -154,7 +155,7 @@ fs.writeFileSync('xskb.ics', calendar.ics, 'utf8');
 ```bash
 python build.py                  # 生成课表日历-单文件.html
 node tests/run-tests.js          # 116 项核心断言
-node tests/ui-static-tests.js    # 53 项界面静态约束
+node tests/ui-static-tests.js    # 54 项界面静态约束
 node tests/feature-tests.js      # 281 项编辑、自习与统计断言
 node tests/compare-reference.js  # 单独比对真实课表与标准答案
 ```

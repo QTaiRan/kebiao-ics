@@ -380,6 +380,9 @@ select { width: 100%; border: 1px solid var(--input-line); border-radius: 9px; b
 .rank-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .rank-head h4 { margin: 0; font-size: 12px; letter-spacing: -.01em; }
 .rank-head span { color: var(--muted); font-size: 9px; white-space: nowrap; }
+.rank-toggle { flex: 0 0 auto; margin: -6px 0; padding: 6px 2px; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 9px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.rank-toggle:hover { text-decoration: underline; }
+.rank-toggle[hidden] { display: none; }
 .rank-list { display: grid; gap: 9px; margin-top: 11px; }
 .rank-row { display: grid; grid-template-columns: 19px minmax(0, 1fr) auto; align-items: baseline; column-gap: 7px; row-gap: 5px; }
 .rank-no { color: var(--primary); font-size: 10px; font-weight: 700; }
@@ -781,12 +784,12 @@ td:last-child, th:last-child { padding-right: 20px; }
                   </article>
                 </div>
                 <div class="course-rank">
-                  <div class="rank-head"><h4>课时最多的课</h4></div>
+                  <div class="rank-head"><h4>课时最多的课</h4><button type="button" class="rank-toggle" id="course-rank-toggle" aria-expanded="false" hidden>展开全部</button></div>
                   <div id="course-rank-list" class="rank-list"></div>
                   <p id="course-rank-foot" class="rank-foot"></p>
                 </div>
                 <div class="room-rank">
-                  <div class="rank-head"><h4>教室排行</h4></div>
+                  <div class="rank-head"><h4>教室排行</h4><button type="button" class="rank-toggle" id="room-rank-toggle" aria-expanded="false" hidden>展开全部</button></div>
                   <div id="room-rank-list" class="rank-list"></div>
                   <p id="room-rank-foot" class="rank-foot"></p>
                 </div>
@@ -2168,6 +2171,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   var $ = function (id) { return document.getElementById(id); };
   var MONDAY_MAP_KEY = 'kb-first-monday-map';
+  var RANK_LIMIT = 5;
+  var expandedRanks = { course: false, room: false };
   var state = {
     file: null,
     buffer: null,
@@ -2473,6 +2478,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       state.file = file;
       state.buffer = buffer;
       state.selectedWeek = 1;
+      expandedRanks.course = false;
+      expandedRanks.room = false;
       $('file-badge').textContent = file.name + ' · ' + formatBytes(file.size);
       $('file-badge').hidden = false;
       $('drop-title').textContent = '课表已选择';
@@ -2591,6 +2598,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return hours + ' 小时' + (mins ? ' ' + mins + ' 分' : '');
   }
 
+  function updateRankToggle(id, total, expanded) {
+    var button = $(id);
+    if (!button) return;
+    button.hidden = total <= RANK_LIMIT;
+    button.textContent = expanded ? '收起' : '展开全部（' + total + '）';
+    button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  }
+
   function renderSemesterSummary() {
     if (!state.result || !state.calendar) return;
     var summary = KB.summarizeSemester(state.result, state.calendar.firstMonday);
@@ -2614,22 +2629,29 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('summary-evening-days').textContent = summary.eveningDays;
     $('summary-evening-rate').textContent = formatSummaryRate(summary.eveningRate);
     $('summary-average').textContent = formatSummaryMinutes(summary.averageMinutes);
-    var ranking = summary.courseRanking || [];
-    var top = ranking.slice(0, 5);
-    var maxMinutes = top.length ? top[0].minutes : 1;
-    $('course-rank-list').innerHTML = top.length ? top.map(function (course, index) {
+    var courseList = summary.courseRanking || [];
+    var courseExpanded = expandedRanks.course && courseList.length > RANK_LIMIT;
+    var courseItems = courseExpanded ? courseList : courseList.slice(0, RANK_LIMIT);
+    var maxMinutes = courseList.length ? courseList[0].minutes : 1;
+    $('course-rank-list').classList.toggle('expanded', courseExpanded);
+    $('course-rank-list').innerHTML = courseItems.length ? courseItems.map(function (course, index) {
       var width = Math.max(5, Math.round(course.minutes / maxMinutes * 100));
       return '<div class="rank-row"><span class="rank-no">' + (index + 1) + '</span><span class="rank-name" title="' + escapeHTML(course.name) + '">' + escapeHTML(course.name) + '</span><span class="rank-time">' + formatRankMinutes(course.minutes) + ' · ' + formatSummaryRate(course.rate) + '</span><div class="rank-track"><div class="rank-fill" style="width:' + width + '%"></div></div></div>';
     }).join('') : '<span class="summary-empty">暂无课程信息</span>';
-    var lightest = ranking.length > 1 ? ranking[ranking.length - 1] : null;
+    updateRankToggle('course-rank-toggle', courseList.length, courseExpanded);
+    var lightest = courseList.length > 1 ? courseList[courseList.length - 1] : null;
     $('course-rank-foot').textContent = lightest ? '最轻松的一门：' + lightest.name + ' · ' + formatRankMinutes(lightest.minutes) : '';
-    var roomTop = summary.rooms.slice(0, 5);
-    var maxVisits = roomTop.length ? roomTop[0].visits : 1;
-    $('room-rank-list').innerHTML = roomTop.length ? roomTop.map(function (room, index) {
+    var roomList = summary.rooms || [];
+    var roomExpanded = expandedRanks.room && roomList.length > RANK_LIMIT;
+    var roomItems = roomExpanded ? roomList : roomList.slice(0, RANK_LIMIT);
+    var maxVisits = roomList.length ? roomList[0].visits : 1;
+    $('room-rank-list').classList.toggle('expanded', roomExpanded);
+    $('room-rank-list').innerHTML = roomItems.length ? roomItems.map(function (room, index) {
       var width = Math.max(5, Math.round(room.visits / maxVisits * 100));
       return '<div class="rank-row"><span class="rank-no">' + (index + 1) + '</span><span class="rank-name" title="' + escapeHTML(room.name) + '">' + escapeHTML(room.name) + '</span><span class="rank-time">' + room.visits + ' 次</span><div class="rank-track"><div class="rank-fill" style="width:' + width + '%"></div></div></div>';
     }).join('') : '<span class="summary-empty">暂无教室信息</span>';
-    $('room-rank-foot').textContent = summary.roomCount > 5 ? '共 ' + summary.roomCount + ' 间教室' : '';
+    updateRankToggle('room-rank-toggle', roomList.length, roomExpanded);
+    $('room-rank-foot').textContent = summary.roomCount > RANK_LIMIT ? '共 ' + summary.roomCount + ' 间教室' : '';
     var includeRemarks = state.calendar && state.calendar.includeRemarks !== false;
     var remarks = includeRemarks ? (state.result.remarks || []) : [];
     var remarkEventCount = state.calendar && state.calendar.remarkEventCount || 0;
@@ -3960,6 +3982,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('png-dialog-share').addEventListener('click', sharePendingPng);
     $('png-dialog').addEventListener('close', cleanupPngDialog);
     $('summary-export').addEventListener('click', exportSemesterSummary);
+    $('course-rank-toggle').addEventListener('click', function () {
+      expandedRanks.course = !expandedRanks.course;
+      renderSemesterSummary();
+    });
+    $('room-rank-toggle').addEventListener('click', function () {
+      expandedRanks.room = !expandedRanks.room;
+      renderSemesterSummary();
+    });
     $('error-close').addEventListener('click', clearError);
   }
 
