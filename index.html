@@ -2631,13 +2631,18 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if ($('first-monday').value) return true;
     var semester = '';
     var saved = '';
+    var probe;
     try {
-      var probe = KB.parseWorkbook(state.buffer.slice(0), { firstMonday: KB.DEFAULT_MONDAY });
-      semester = probe.semester || '';
-      saved = semester ? savedMonday(semester) : '';
-      if (saved) saved = KB.normalizeMonday(saved).date;
-    } catch (_) {
-      saved = '';
+      probe = KB.parseWorkbook(state.buffer.slice(0), { firstMonday: KB.DEFAULT_MONDAY });
+    } catch (error) {
+      // 只有文件本身不可解析时才暴露真实解析错误，避免误报成“未填首周”。
+      showError(error);
+      return false;
+    }
+    semester = probe.semester || '';
+    saved = semester ? savedMonday(semester) : '';
+    if (saved) {
+      try { saved = KB.normalizeMonday(saved).date; } catch (_) { saved = ''; }
     }
     if (saved) {
       $('first-monday').value = saved;
@@ -4337,6 +4342,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   init();
 }());
+
 
 
 
