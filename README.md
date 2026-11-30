@@ -25,7 +25,7 @@ vendor/xlsx.full.min.js
 ## 操作步骤
 
 1. 把教务系统导出的 `.xls` 拖入上传区，也支持 `.xlsx`。
-2. 选择第 1 周周一。每个学期按学校校历选择；点“记住此日期”后，本机会按学期记住，下次导入自动使用。不是周一会自动吸附到当周周一，并显示提示；日期与学期年份或季节不符时会标红提醒。这个记忆只存在当前浏览器，换电脑、换浏览器或清缓存后要重新选一次。
+2. 选择第 1 周周一。打开时按当前设备日期自动填入：1–6 月填当年 3 月 1 日，7–12 月填当年 9 月 1 日，再按学校校历调整。点“记住此日期”后，本机会按学期记住，下次导入自动使用。不是周一会自动吸附到当周周一，并显示提示。这个记忆只存在当前浏览器，换电脑、换浏览器或清缓存后要重新选一次。
 3. 按需设置：
    - **合并连续节次**：默认开启。
    - **课前提醒**：可提前 5 / 10 / 15 / 20 / 30 分钟，写入 `VALARM`。
@@ -157,7 +157,7 @@ fs.writeFileSync('xskb.ics', calendar.ics, 'utf8');
 
 ```bash
 python build.py                  # 生成课表日历-单文件.html
-node tests/run-tests.js          # 116 项核心断言
+node tests/run-tests.js          # 117 项核心断言
 node tests/ui-static-tests.js    # 63 项界面静态约束
 node tests/regression-tests.js   # 34 项边界输入回归
 node tests/feature-tests.js      # 281 项编辑、自习与统计断言
@@ -172,7 +172,7 @@ XSKB_FILE=/path/xskb.xls XSKB_REFERENCE=/path/reference.ics node tests/run-tests
 
 10 份虚构工作簿保存在 `tests/fixtures/`，生成 ICS 和机器可读结果保存在 `output/`。实测汇总见 **`TEST_REPORT.md`**。项目不复制真实 `xskb.xls`，测试报告也不记录学生个人信息。发布 zip 不包含真实 `xskb*.xls`、`output/`、`chrome-prof`、调试脚本和截图。
 
-发布 zip 解压后可直接运行 `npm run test:release`（63 项界面静态 + 34 项边界回归）；`npm run test:all` 中的 116 项核心断言和 281 项功能断言需要真实课表与标准答案，按上面的 `XSKB_FILE` / `XSKB_REFERENCE` 准备后再跑。
+发布 zip 解压后可直接运行 `npm run test:release`（63 项界面静态 + 34 项边界回归）；`npm run test:all` 中的 117 项核心断言和 281 项功能断言需要真实课表与标准答案，按上面的 `XSKB_FILE` / `XSKB_REFERENCE` 准备后再跑。
 
 ## 已知限制
 
@@ -182,5 +182,6 @@ XSKB_FILE=/path/xskb.xls XSKB_REFERENCE=/path/reference.ics node tests/run-tests
 - 网页固定使用“逐周展开”；Node API / CLI 仍可选 `RRULE + EXDATE`，部分日历对此支持不一致。
 - Apple 平台弹窗被浏览器拦截时，会提示改用下载；iOS 若只显示文本，也可直接使用“下载 .ics”后交给系统日历。
 - 未识别到学期时按需求使用首周日期作为学期兜底键；这种表修改首周会改变兜底键。有学期标识的课表只改首周日期，UID 保持不变。
+
 
 

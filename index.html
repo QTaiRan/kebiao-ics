@@ -693,8 +693,8 @@ td:last-child, th:last-child { padding-right: 20px; }
         <div class="settings-group">
           <label class="field-label" for="first-monday">第 1 周周一（按校历）</label>
           <div class="date-control">
-            <span id="monday-display" class="date-display" aria-hidden="true">2026年9月7日</span>
-            <input class="date-input" id="first-monday" type="date" value="2026-09-07">
+            <span id="monday-display" class="date-display" aria-hidden="true">选择日期</span>
+            <input class="date-input" id="first-monday" type="date" value="">
           </div>
           <p id="monday-hint" class="field-hint">每个学期不同，按学校校历选择；非周一自动吸附。</p>
           <div id="monday-memory" class="monday-memory" hidden>
@@ -1002,7 +1002,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   'use strict';
 
   var VERSION = '1.0.0';
-  var DEFAULT_MONDAY = '2026-09-07';
+  var DEFAULT_MONDAY = defaultMonday();
   var WEEK_NAMES = ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'];
   var CN_DAY = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 7, '天': 7, '七': 7 };
   var DEFAULT_PERIODS = [
@@ -1095,6 +1095,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var out = new Date(d.getTime());
     out.setUTCDate(out.getUTCDate() + days);
     return out;
+  }
+
+  function defaultMonday(now) {
+    var d = now || new Date();
+    var month = d.getMonth();
+    return d.getFullYear() + '-' + pad2(month <= 5 ? 3 : 9) + '-01';
   }
 
   function normalizeMonday(value) {
@@ -2358,6 +2364,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   return {
     VERSION: VERSION,
     DEFAULT_MONDAY: DEFAULT_MONDAY,
+    defaultMonday: defaultMonday,
     DEFAULT_PERIODS: DEFAULT_PERIODS.map(clonePeriod),
     SELF_STUDY_SLOTS: SELF_STUDY_SLOTS.map(function (slot) { return Object.assign({}, slot); }),
     WEEK_NAMES: WEEK_NAMES.slice(),
@@ -2573,30 +2580,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if (!semester) return '';
     var normalized;
     try { normalized = KB.normalizeMonday(value).date; } catch (_) { return ''; }
-    if (mondayMismatch(semester, normalized)) return '';
     var map = readMondayMap();
     map[semester] = normalized;
     var keys = Object.keys(map).sort();
     while (keys.length > 12) delete map[keys.shift()];
     try { localStorage.setItem(MONDAY_MAP_KEY, JSON.stringify(map)); } catch (_) {}
     return normalized;
-  }
-
-  function semesterDateWindow(semester) {
-    var match = /^(\d{4})-(\d{4})-([12])$/.exec(semester || '');
-    if (!match) return null;
-    return Number(match[3]) === 1
-      ? { year: Number(match[1]), from: 6, to: 10 }
-      : { year: Number(match[2]), from: 0, to: 4 };
-  }
-
-  function mondayMismatch(semester, value) {
-    var window = semesterDateWindow(semester);
-    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
-    if (!window || !match) return false;
-    var year = Number(match[1]);
-    var month = Number(match[2]) - 1;
-    return year !== window.year || month < window.from || month > window.to;
   }
 
   function updateMondayMemory() {
@@ -2613,26 +2602,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     box.hidden = false;
     box.classList.remove('warning', 'saved');
     if (saved) {
-      if (mondayMismatch(semester, current)) {
-        text.textContent = '当前首周 ' + current + ' 与 ' + semester + ' 不符；已记住的是 ' + saved + '，请按校历修改。';
-        box.classList.add('warning');
-        button.hidden = true;
-      } else {
-        text.textContent = '已记住 ' + semester + ' 首周：' + saved + '。改日期会自动更新。';
-        box.classList.add('saved');
-        button.hidden = true;
-      }
+      text.textContent = '已记住 ' + semester + ' 首周：' + saved + '。改日期会自动更新。';
+      box.classList.add('saved');
+      button.hidden = true;
     } else {
-      if (mondayMismatch(semester, current)) {
-        text.textContent = '当前首周 ' + current + ' 与 ' + semester + ' 不符，请按校历修改。';
-        box.classList.add('warning');
-        button.hidden = true;
-      } else {
-        text.textContent = semester + ' 首周未确认，请按校历核对。';
-        box.classList.add('warning');
-        button.hidden = false;
-        button.textContent = '记住此日期';
-      }
+      text.textContent = semester + ' 首周：' + current + '。';
+      button.hidden = false;
+      button.textContent = '记住此日期';
     }
   }
 
@@ -2642,9 +2618,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if (!confirmDiscardEdits('记住首周会重新解析并丢弃手动修改，继续吗？')) return;
     var saved = rememberMonday(semester, $('first-monday').value);
     if (!saved) {
-      toast(mondayMismatch(semester, $('first-monday').value)
-        ? '日期与学期不符，未记住；请按校历修改'
-        : '日期无效，无法记住');
+      toast('日期无效，无法记住');
       return;
     }
     $('first-monday').value = saved;
@@ -4255,8 +4229,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           $('first-monday').value = remembered;
           syncMondayDisplay();
           toast('已记住 ' + state.result.semester + ' 首周：' + remembered);
-        } else if (mondayMismatch(state.result.semester, $('first-monday').value)) {
-          toast('日期与学期不符，未记住；请按校历修改');
         }
       }
       processWorkbook();
@@ -4455,15 +4427,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   li { margin: 4px 0; }
   img { display: block; width: 100%; height: auto; margin: 14px 0 6px; border-radius: 14px; border: 1px solid var(--line); }
   .note { font-size: 12.5px; color: var(--muted); }
-  .shots { display: grid; gap: 10px; margin: 14px 0 6px; }
+  .shots { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 14px 0 6px; }
   .shot {
-    margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px;
+    min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px;
     background: var(--bg); text-align: center;
   }
   .shot img { margin: 0 auto; width: auto; max-width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
-  .shot.menu img { max-width: 235px; }
-  .shot.mid img { max-width: 340px; }
-  .shot.dialog img { max-width: 480px; }
+  .shot.menu img { max-width: min(235px, 100%); }
+  .shot.mid img { max-width: min(340px, 100%); }
+  .shot.dialog img { max-width: min(480px, 100%); }
   .shot figcaption { margin-top: 8px; font-size: 12.5px; line-height: 1.5; color: var(--muted); text-align: left; }
   .tip {
     background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
@@ -4520,8 +4492,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   <section class="step">
     <div class="num">3</div>
     <h2>核对第 1 周周一</h2>
-    <p>每个学期的开学日期都可能不同，按学校校历选第 1 周的周一。选好后点「记住此日期」，这个学期下次导入会自动使用；换了学期会重新提示确认。选了非周一的日期，会自动吸附到那一周的周一。这个记忆只存在当前浏览器，换电脑、换浏览器或清缓存后要重新选一次。</p>
-    <p>如果当前日期和识别到的学期年份、季节对不上，日期框下面会标红提醒，避免整份课表错一年。</p>
+    <p>打开时会按当前设备日期先填一个默认值：1–6 月填当年 3 月 1 日，7–12 月填当年 9 月 1 日；再按学校校历改第 1 周的周一。选好后点「记住此日期」，这个学期下次导入会自动使用；换了学期会重新提示确认。选了非周一的日期，会自动吸附到那一周的周一。这个记忆只存在当前浏览器，换电脑、换浏览器或清缓存后要重新选一次。</p>
+    <p>学校开学日期每学期都可能变，默认值只作起点，以教务处和老师通知的校历为准。</p>
     <p>顺手看一眼统计：课程门数、课时块、日历事件和冲突数应与你导出的课表一致。不同学期、不同专业的数字会不同，以页面识别结果为准；对不上时先看「需要留意」里的提示。</p>
     <p>「课程汇总」现在看的是课时统计：总上课时长、上课天数、教室、早八和晚课，顶部还有按今天计算的学期进度。</p>
   </section>
