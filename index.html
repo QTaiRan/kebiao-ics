@@ -696,7 +696,7 @@ td:last-child, th:last-child { padding-right: 20px; }
             <span id="monday-display" class="date-display" aria-hidden="true">选择日期</span>
             <input class="date-input" id="first-monday" type="date" value="">
           </div>
-          <p id="monday-hint" class="field-hint">每个学期不同，按学校校历选择；非周一自动吸附。</p>
+          <p id="monday-hint" class="field-hint">首次进入留空，请按学校当年校历填写；非周一自动吸附。</p>
           <div id="monday-memory" class="monday-memory" hidden>
             <span id="monday-memory-text"></span>
             <button id="monday-confirm" class="text-button" type="button">记住此日期</button>
@@ -886,7 +886,7 @@ td:last-child, th:last-child { padding-right: 20px; }
       <p id="welcome-sub" class="welcome-sub">不用安装，也不用注册；课表只在本机浏览器里解析。</p>
       <ol class="welcome-steps">
         <li><span>01</span><div><strong>导入课表</strong><p>从教务系统导出 .xls / .xlsx，拖进左侧上传区，或点击选择文件。</p></div></li>
-        <li><span>02</span><div><strong>核对第 1 周</strong><p>按学校校历选第 1 周周一；选到非周一会自动吸附到当周周一。</p></div></li>
+        <li><span>02</span><div><strong>填写第 1 周</strong><p>日期框默认留空，必须自己按学校当年校历填写；找不到就查当年校历。选到非周一会自动吸附到当周周一。</p></div></li>
         <li><span>03</span><div><strong>检查周次</strong><p>有问题的课程会列在「需要留意」；表底备注课程可以补周次。</p></div></li>
         <li><span>04</span><div><strong>导出日历</strong><p>点「下载 .ics」或「添加到日历」，用手机日历打开即可，可开课前提醒。</p></div></li>
       </ol>
@@ -2518,7 +2518,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   function currentOptions() {
     return {
-      firstMonday: $('first-monday').value || KB.DEFAULT_MONDAY,
+      firstMonday: $('first-monday').value,
       merge: $('merge-toggle').checked,
       mode: 'expanded',
       reminder: $('reminder-toggle').checked,
@@ -2627,8 +2627,16 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     processWorkbook();
   }
 
+  function requireMonday() {
+    if ($('first-monday').value) return true;
+    showError(new Error('请先填写第 1 周周一（按学校当年校历），再导入或处理课表。'), { title: '先填第 1 周周一' });
+    $('first-monday').focus();
+    return false;
+  }
+
   function processWorkbook() {
     if (!state.buffer || state.busy) return;
+    if (!requireMonday()) return;
     clearError();
     setBusy(true);
     setTimeout(function () {
@@ -4214,7 +4222,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
     $('first-monday').addEventListener('change', function () {
       var input = $('first-monday');
-      var previous = state.appliedMonday || (state.result && state.result.firstMonday) || KB.DEFAULT_MONDAY;
+      var previous = state.appliedMonday || (state.result && state.result.firstMonday) || '';
       if (!confirmDiscardEdits('修改首周会重新解析并丢弃手动修改，继续吗？')) {
         input.value = previous;
         state.mondayEdited = false;
@@ -4306,7 +4314,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     renderSelfStudyInputs();
     bindEvents();
     renderPlatformHint();
-    $('first-monday').value = KB.DEFAULT_MONDAY;
+    $('first-monday').value = '';
     syncMondayDisplay();
     maybeShowWelcome();
   }
@@ -4492,9 +4500,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   <section class="step">
     <div class="num">3</div>
     <h2>核对第 1 周周一</h2>
-    <p>打开时会按当前设备日期先填一个默认值：1–6 月填当年 3 月 1 日，7–12 月填当年 9 月 1 日；再按学校校历改第 1 周的周一。选好后点「记住此日期」，这个学期下次导入会自动使用；换了学期会重新提示确认。选了非周一的日期，会自动吸附到那一周的周一。这个记忆只存在当前浏览器，换电脑、换浏览器或清缓存后要重新选一次。</p>
-    <p>学校开学日期每学期都可能变，默认值只作起点，以教务处和老师通知的校历为准。</p>
-    <p>顺手看一眼统计：课程门数、课时块、日历事件和冲突数应与你导出的课表一致。不同学期、不同专业的数字会不同，以页面识别结果为准；对不上时先看「需要留意」里的提示。</p>
+    <p>首次进入时，「第 1 周周一」是空的，工具不会自动填写，需要你自己填。请查成都大学当年的校历，找到本学期第 1 周的周一后填入；找不到就查学校教务处发布的当年校历，或问辅导员、班助。选好后点「记住此日期」，这个学期下次导入会自动使用；换了学期会重新提示确认。选了非周一的日期，会自动吸附到那一周的周一。这个记忆只存在当前浏览器，换电脑、换浏览器或清缓存后要重新选一次。</p>
+    <p>第 1 周日期各学期都可能变，以学校当年校历和教务通知为准。</p>
+    <p>请核对：课程门数、课时块、日历事件和冲突数应与你导出的课表一致。不同学期、不同专业的数字会不同，以页面识别结果为准；对不上时先看「需要留意」里的提示。</p>
     <p>「课程汇总」现在看的是课时统计：总上课时长、上课天数、教室、早八和晚课，顶部还有按今天计算的学期进度。</p>
   </section>
 
