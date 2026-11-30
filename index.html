@@ -302,12 +302,18 @@ select { width: 100%; border: 1px solid var(--input-line); border-radius: 9px; b
 .welcome-steps p { margin: 3px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
 .welcome-privacy { display: flex; align-items: center; gap: 6px; margin: 15px 0 16px; color: var(--green); font-size: 10px; line-height: 1.5; }
 .welcome-privacy svg { width: 13px; height: 13px; flex: 0 0 auto; }
+.welcome-notes { margin: 14px 0 16px; padding: 12px 14px; border: 1px solid var(--amber-line); border-radius: 13px; background: var(--amber-soft); color: var(--amber-ink); }
+.welcome-notes h3 { margin: 0 0 6px; font-size: 11px; font-weight: 800; }
+.welcome-notes ul { margin: 0; padding-left: 15px; display: grid; gap: 4px; }
+.welcome-notes li { font-size: 10.5px; line-height: 1.55; }
 .welcome-actions { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 9px; padding: 18px 22px 20px; border-top: 1px solid var(--line-soft); background: var(--panel); }
 .welcome-actions .button { text-decoration: none; }
 @media (max-width: 520px) {
-  .welcome-dialog { width: calc(100% - 20px); max-height: 88vh; border-radius: 16px; }
+  .welcome-dialog { width: calc(100% - 20px); max-height: 92vh; border-radius: 16px; }
   .welcome-top { padding: 16px 16px 0; }
   .welcome-body { padding: 8px 16px 0; }
+  .welcome-steps { gap: 8px; }
+  .welcome-steps li { padding: 10px 12px; }
   .welcome-actions { flex-direction: column-reverse; padding: 16px; }
   .welcome-actions .button { width: 100%; }
 }
@@ -888,6 +894,16 @@ td:last-child, th:last-child { padding-right: 20px; }
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.7 13 3.6v4c0 2.9-2 5-5 6.2-3-1.2-5-3.3-5-6.2v-4L8 1.7Z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m5.7 7.9 1.6 1.6 3.1-3.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>解析全程在本机完成，课表不会离开你的设备。</span>
       </p>
+      <div class="welcome-notes">
+        <h3>注意事项</h3>
+        <ul>
+          <li>这是一个纯静态网页，不会自动同步教务系统。调课、换课、停课、补课等请以老师和教务通知为准；课表变化后重新导出并导入。</li>
+          <li>仅适用于成都大学教务系统导出的学生课表（.xls / .xlsx），其他学校或改过表格结构的文件可能无法识别。</li>
+          <li>第 1 周和备注课程周次要按校历核对；节假日、调休、临时加课不会自动处理。</li>
+          <li>重复导入不会覆盖旧事件。换学期或改课表后，建议先删掉手机日历里旧的课表，再导入新文件。</li>
+          <li>首周记忆只保存在当前浏览器，换浏览器或清理缓存后需要重新选择。</li>
+        </ul>
+      </div>
     </div>
     <div class="welcome-actions">
       <a id="welcome-guide" class="button secondary" href="guide.html" target="_blank" rel="noopener">查看完整说明</a>
@@ -4550,6 +4566,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     <dt>换学期要改什么？</dt>
     <dd>改「首周周一」就行，周次会按课表识别到的最大周重新往后排。</dd>
   </dl>
+
+  <section class="tip">
+    <h3>注意事项</h3>
+    <ul>
+      <li>本工具是纯静态网页，不会自动同步教务系统。调课、换课、停课、补课等请以老师和教务通知为准；课表变化后重新导出并导入。</li>
+      <li>仅适用于成都大学教务系统导出的学生课表（.xls / .xlsx）；其他学校、其他格式或改过表格结构的文件可能无法识别。</li>
+      <li>第 1 周和备注课程周次要按校历核对；节假日、调休、临时加课不会自动处理。</li>
+      <li>重复导入同一份课表会在日历里叠加，不会自动覆盖；换学期或改课表后，建议先删掉旧课表再导入。</li>
+      <li>首周记忆只保存在当前浏览器，换浏览器或清理缓存后需要重新选择。</li>
+    </ul>
+  </section>
 </main>
 <footer>课表日历 · <a href="./index.html">回到工具</a></footer>
 </body>
