@@ -1,6 +1,6 @@
 # 课表日历：xls → ICS
 
-成都大学教务系统课表的纯本地转换工具。解析、预览、ICS 生成、PNG 绘制都在当前设备完成；没有账号、统计脚本、业务接口或数据回传。首页首屏有「全部数据在本机处理，不上传云端」标识。
+成都大学教务系统课表的纯本地转换工具。解析、预览、ICS 生成、PNG 绘制都在当前设备完成；没有账号、统计脚本、业务接口或数据回传。首页首屏有「全部数据在本机处理，不上传云端」标识，首次打开会自动弹出 4 步上手指引，关掉后不再打扰。
 
 ## 直接使用
 
@@ -158,7 +158,7 @@ fs.writeFileSync('xskb.ics', calendar.ics, 'utf8');
 ```bash
 python build.py                  # 生成课表日历-单文件.html
 node tests/run-tests.js          # 116 项核心断言
-node tests/ui-static-tests.js    # 61 项界面静态约束
+node tests/ui-static-tests.js    # 62 项界面静态约束
 node tests/regression-tests.js   # 34 项边界输入回归
 node tests/feature-tests.js      # 281 项编辑、自习与统计断言
 node tests/compare-reference.js  # 单独比对真实课表与标准答案
@@ -172,7 +172,7 @@ XSKB_FILE=/path/xskb.xls XSKB_REFERENCE=/path/reference.ics node tests/run-tests
 
 10 份虚构工作簿保存在 `tests/fixtures/`，生成 ICS 和机器可读结果保存在 `output/`。实测汇总见 **`TEST_REPORT.md`**。项目不复制真实 `xskb.xls`，测试报告也不记录学生个人信息。发布 zip 不包含真实 `xskb*.xls`、`output/`、`chrome-prof`、调试脚本和截图。
 
-发布 zip 解压后可直接运行 `npm run test:release`（61 项界面静态 + 34 项边界回归）；`npm run test:all` 中的 116 项核心断言和 281 项功能断言需要真实课表与标准答案，按上面的 `XSKB_FILE` / `XSKB_REFERENCE` 准备后再跑。
+发布 zip 解压后可直接运行 `npm run test:release`（62 项界面静态 + 34 项边界回归）；`npm run test:all` 中的 116 项核心断言和 281 项功能断言需要真实课表与标准答案，按上面的 `XSKB_FILE` / `XSKB_REFERENCE` 准备后再跑。
 
 ## 已知限制
 
@@ -182,3 +182,4 @@ XSKB_FILE=/path/xskb.xls XSKB_REFERENCE=/path/reference.ics node tests/run-tests
 - 网页固定使用“逐周展开”；Node API / CLI 仍可选 `RRULE + EXDATE`，部分日历对此支持不一致。
 - Apple 平台弹窗被浏览器拦截时，会提示改用下载；iOS 若只显示文本，也可直接使用“下载 .ics”后交给系统日历。
 - 未识别到学期时按需求使用首周日期作为学期兜底键；这种表修改首周会改变兜底键。有学期标识的课表只改首周日期，UID 保持不变。
+
