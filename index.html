@@ -429,6 +429,10 @@ select { width: 100%; border: 1px solid var(--input-line); border-radius: 9px; b
 .rank-foot { margin: 10px 0 0; color: var(--muted); font-size: 9px; }
 .remark-courses { margin-top: 15px; padding-top: 13px; border-top: 1px solid var(--line-soft); }
 .remark-list { display: grid; gap: 7px; margin-top: 10px; }
+.remark-all { display: flex; align-items: center; gap: 6px; margin-top: 9px; color: var(--muted); font-size: 10px; cursor: pointer; user-select: none; }
+.remark-all input, .remark-select input { width: 14px; height: 14px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.remark-select { flex: 0 0 auto; display: flex; align-items: center; padding-top: 2px; }
+.remark-item.off .remark-type, .remark-item.off .remark-body { opacity: .55; }
 .remark-item { display: flex; align-items: flex-start; gap: 9px; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 9px; background: var(--panel-subtle); }
 .remark-type { flex: 0 0 auto; padding: 2px 6px; border-radius: 5px; background: var(--primary-soft); color: var(--primary); font-size: 9px; font-weight: 600; line-height: 1.6; white-space: nowrap; }
 .remark-body { min-width: 0; flex: 1 1 auto; }
@@ -732,7 +736,7 @@ td:last-child, th:last-child { padding-right: 20px; }
         </div>
         <div class="settings-group compact-group">
           <div class="setting-row">
-            <div><label for="remark-toggle">包含备注课程</label><small>关闭后不生成表底备注的全天日程</small></div>
+            <div><label for="remark-toggle">包含备注课程</label><small>关闭后不生成；开启后可在下方备注课程里逐门勾选</small></div>
             <label class="switch"><input id="remark-toggle" type="checkbox" checked><span></span></label>
           </div>
         </div>
@@ -836,8 +840,9 @@ td:last-child, th:last-child { padding-right: 20px; }
                 </div>
                 <div id="remark-courses" class="remark-courses" hidden>
                   <div class="rank-head"><h4>备注课程</h4><span id="remark-count"></span></div>
+                  <label class="remark-all"><input id="remark-select-all" type="checkbox"><span>全选备注课程</span></label>
                   <div id="remark-list" class="remark-list"></div>
-                  <p class="rank-foot">备注里只有课程名和周次；有连续周次的写成横跨的全天日程，没写周次的只列出。</p>
+                  <p class="rank-foot">勾选哪门就生成哪门；备注里只有课程名和周次，有连续周次的写成横跨的全天日程，没写周次的只列出。</p>
                 </div>
               </div>
             </div>
@@ -887,7 +892,7 @@ td:last-child, th:last-child { padding-right: 20px; }
       <ol class="welcome-steps">
         <li><span>01</span><div><strong>导入课表</strong><p>从教务系统导出 .xls / .xlsx，拖进左侧上传区，或点击选择文件。</p></div></li>
         <li><span>02</span><div><strong>填写第 1 周</strong><p>日期框默认留空，第一次使用必须自己按学校当年校历填写；同一学期记住后会带出上次日期。选到非周一会自动吸附到当周周一。</p></div></li>
-        <li><span>03</span><div><strong>检查周次</strong><p>有问题的课程会列在「需要留意」；表底备注课程可以补周次。</p></div></li>
+        <li><span>03</span><div><strong>检查周次</strong><p>有问题的课程会列在「需要留意」；表底备注课程可以补周次，也可以在「备注课程」里逐门勾选是否生成。</p></div></li>
         <li><span>04</span><div><strong>导出日历</strong><p>点「下载 .ics」或「添加到日历」，用手机日历打开即可，可开课前提醒。</p></div></li>
       </ol>
       <p class="welcome-privacy">
@@ -2117,6 +2122,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var reminder = options.reminder ? Number(options.reminderMinutes || 10) : 0;
     if (reminder && [5, 10, 15, 20, 30].indexOf(reminder) < 0) reminder = 10;
     var includeRemarks = options.includeRemarks !== false;
+    var remarkSelection = Array.isArray(options.remarkSelection)
+      ? new Set(options.remarkSelection.map(function (index) { return Number(index); }))
+      : null;
     var stamp = options.dtstamp || utcStamp();
     var semester = result.semester || mondayInfo.date;
     var selfStudyBlocks = createSelfStudyBlocks(result, options.selfStudy);
@@ -2231,7 +2239,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
 
     var courseEventCount = usedUIDs.size;
-    (includeRemarks ? (result.remarks || []) : []).forEach(function (item, remarkIndex) {
+    var remarkEntries = (result.remarks || []).map(function (item, index) {
+      return { item: item, index: index };
+    });
+    if (!includeRemarks) {
+      remarkEntries = [];
+    } else if (remarkSelection) {
+      remarkEntries = remarkEntries.filter(function (entry) { return remarkSelection.has(entry.index); });
+    }
+    remarkEntries.forEach(function (entry) {
+      var item = entry.item;
+      var remarkIndex = entry.index;
       var uidBase = [semester, 'REMARK', item.type, item.name, item.teacher].join('|');
       function pushRemarkEvent(startDate, endDate, uidKey, startWeek, endWeek, day) {
         var typeLabel = text(item.type).replace(/课程$/, '');
@@ -2305,6 +2323,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       courseEventCount: courseEventCount,
       remarkEventCount: remarkEvents.length,
       includeRemarks: includeRemarks,
+      remarkSelection: includeRemarks ? remarkEntries.map(function (entry) { return entry.index; }) : [],
       instanceCount: courseEvents.length,
       uids: Array.from(usedUIDs),
       firstMonday: mondayInfo.date,
@@ -2355,8 +2374,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     add('课程 DESCRIPTION 含教师与周次', normalCourseEvents.length > 0 && normalCourseEvents.every(function (event) {
       return /教师：/.test(event.description) && /\n第[\d,\-–—~]+周/.test(event.description);
     }), normalCourseEvents.length + ' 个课程事件');
-    if (calendar.includeRemarks !== false && result.remarks && result.remarks.length) {
-      add('备注课程写成全天日程', calendar.remarkEventCount === calendar.remarkEvents.length && calendar.remarkEventCount > 0, result.remarks.length + ' 门，' + calendar.remarkEventCount + ' 个跨周全天日程');
+    var selectedRemarkCount = (calendar.remarkSelection || []).filter(function (index) {
+      var remark = result.remarks && result.remarks[index];
+      return remark && remark.weeks && remark.weeks.length;
+    }).length;
+    if (calendar.includeRemarks !== false && selectedRemarkCount) {
+      add('备注课程写成全天日程', calendar.remarkEventCount === calendar.remarkEvents.length && calendar.remarkEventCount > 0, selectedRemarkCount + ' 门有周次，' + calendar.remarkEventCount + ' 个跨周全天日程');
     }
     return checks;
   }
@@ -2410,12 +2433,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     calendar: null,
     selectedWeek: 1,
     appliedMonday: '',
+    appliedSemester: '',
     activeTab: 'courses',
     busy: false,
     toastTimer: null,
     batchCollector: null,
     batchActive: false,
-    mondayEdited: false
+    mondayEdited: false,
+    remarkSelection: null
   };
   var lightPalette = [
     ['#756bd0', '#eeecfb'], ['#338a78', '#e8f5f1'], ['#bb7840', '#fff1e6'],
@@ -2527,7 +2552,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         enabled: $('self-study-toggle').checked,
         locations: selfStudyLocations()
       },
-      includeRemarks: $('remark-toggle').checked
+      includeRemarks: $('remark-toggle').checked,
+      remarkSelection: state.remarkSelection
     };
   }
 
@@ -2664,17 +2690,53 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       try {
         var options = currentOptions();
         var result = KB.parseWorkbook(state.buffer.slice(0), options);
-        if (!state.mondayEdited && result.semester) {
-          var saved = savedMonday(result.semester);
-          if (saved && saved !== options.firstMonday) {
-            options.firstMonday = saved;
-            result.firstMonday = saved;
-            result.mondayAdjusted = false;
-            result.mondayMessage = '';
-            $('first-monday').value = saved;
-            syncMondayDisplay();
+        var previousSemester = state.appliedSemester || (state.result && state.result.semester) || '';
+        var nextSemester = result.semester || '';
+        var remembered = nextSemester ? savedMonday(nextSemester) : '';
+        var applied = state.appliedMonday || (state.result && state.result.firstMonday) || '';
+        var currentMonday = options.firstMonday;
+        try {
+          currentMonday = currentMonday ? KB.normalizeMonday(currentMonday).date : '';
+        } catch (_) {
+          currentMonday = '';
+        }
+        var stale = !currentMonday || currentMonday === applied;
+        var semesterChanged = !!(previousSemester && nextSemester && previousSemester !== nextSemester);
+        try {
+          remembered = remembered ? KB.normalizeMonday(remembered).date : '';
+        } catch (_) {
+          remembered = '';
+        }
+        if (remembered && (!state.mondayEdited || (semesterChanged && stale))) {
+          var before = options.firstMonday;
+          options.firstMonday = remembered;
+          result.firstMonday = remembered;
+          result.mondayAdjusted = false;
+          result.mondayMessage = '';
+          $('first-monday').value = remembered;
+          syncMondayDisplay();
+          if (semesterChanged && before !== remembered) {
+            toast('检测到新学期 ' + nextSemester + '，已带出记住的首周：' + remembered);
           }
         }
+        if (semesterChanged && !remembered && stale) {
+          state.mondayEdited = false;
+          $('first-monday').value = '';
+          syncMondayDisplay();
+          showError(new Error('检测到新学期 ' + nextSemester + '（上一份是 ' + previousSemester + '）。请重新选择这个学期的第 1 周周一，避免沿用上一学期的日期。'), { title: '请重选新学期首周' });
+          $('first-monday').focus();
+          return;
+        }
+        var remarkCount = (result.remarks || []).length;
+        if (state.remarkSelection === null) {
+          state.remarkSelection = [];
+          for (var remarkIndex = 0; remarkIndex < remarkCount; remarkIndex++) state.remarkSelection.push(remarkIndex);
+        } else {
+          state.remarkSelection = state.remarkSelection.filter(function (index) {
+            return typeof index === 'number' && index >= 0 && index < remarkCount;
+          });
+        }
+        options.remarkSelection = state.remarkSelection;
         var calendar = KB.buildCalendar(result, options);
         state.originalResult = cloneData(result);
         state.result = result;
@@ -2686,6 +2748,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }
         state.mondayEdited = false;
         state.appliedMonday = calendar.firstMonday;
+        state.appliedSemester = result.semester || '';
         if (!state.selectedWeek || state.selectedWeek < 1 || state.selectedWeek > result.maxWeek) state.selectedWeek = 1;
         renderAll();
       } catch (error) {
@@ -2721,6 +2784,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     file.arrayBuffer().then(function (buffer) {
       state.file = file;
       state.buffer = buffer;
+      state.remarkSelection = null;
       state.selectedWeek = 1;
       expandedRanks.course = false;
       expandedRanks.room = false;
@@ -2901,9 +2965,16 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('room-rank-foot').textContent = summary.roomCount > RANK_LIMIT ? '共 ' + summary.roomCount + ' 间教室' : '';
     var includeRemarks = state.calendar && state.calendar.includeRemarks !== false;
     var remarks = includeRemarks ? (state.result.remarks || []) : [];
+    var selectedRemarks = new Set(state.remarkSelection || []);
+    var selectedRemarkCount = remarks.reduce(function (count, item, index) {
+      return count + (selectedRemarks.has(index) ? 1 : 0);
+    }, 0);
     var remarkEventCount = state.calendar && state.calendar.remarkEventCount || 0;
     $('remark-courses').hidden = !remarks.length;
-    $('remark-count').textContent = remarks.length ? remarks.length + ' 门 · ' + remarkEventCount + ' 个全天日程' : '';
+    $('remark-count').textContent = remarks.length ? '已选 ' + selectedRemarkCount + '/' + remarks.length + ' 门 · ' + remarkEventCount + ' 个全天日程' : '';
+    $('remark-select-all').checked = !!remarks.length && selectedRemarkCount === remarks.length;
+    $('remark-select-all').indeterminate = selectedRemarkCount > 0 && selectedRemarkCount < remarks.length;
+    $('remark-select-all').disabled = !remarks.length;
     $('remark-list').innerHTML = remarks.length ? remarks.map(function (item, index) {
       var type = (item.type || '备注').replace(/课程$/, '');
       var meta = [];
@@ -2915,7 +2986,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       var hasWeeks = item.weeks && item.weeks.length > 0;
       meta.push(hasWeeks ? KB.formatWeeks(item.weeks) : (item.weeksRaw || '周次未写'));
       if (!hasWeeks) meta.push('未生成全天日程');
-      return '<div class="remark-item" title="' + escapeHTML(item.raw) + '"><span class="remark-type">' + escapeHTML(type) + '</span><div class="remark-body"><strong>' + escapeHTML(item.name) + '</strong><small>' + escapeHTML(meta.join(' · ')) + '</small></div><button type="button" class="remark-fix" data-remark-index="' + index + '">' + (hasWeeks ? '改周次' : '补周次') + '</button></div>';
+      var isSelected = selectedRemarks.has(index);
+      return '<div class="remark-item' + (isSelected ? '' : ' off') + '" title="' + escapeHTML(item.raw) + '"><label class="remark-select" title="' + (isSelected ? '取消生成' : '勾选后生成') + '"><input type="checkbox" data-remark-select="' + index + '"' + (isSelected ? ' checked' : '') + ' aria-label="生成备注课程 ' + escapeHTML(item.name) + '"></label><span class="remark-type">' + escapeHTML(type) + '</span><div class="remark-body"><strong>' + escapeHTML(item.name) + '</strong><small>' + escapeHTML(meta.join(' · ')) + '</small></div><button type="button" class="remark-fix" data-remark-index="' + index + '">' + (hasWeeks ? '改周次' : '补周次') + '</button></div>';
     }).join('') : '';
   }
 
@@ -4284,6 +4356,22 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('restore-button').addEventListener('click', restoreOriginal);
     bindBlockEditing($('details-body'));
     bindBlockEditing($('week-grid'));
+    $('remark-select-all').addEventListener('change', function () {
+      if (!state.result) return;
+      var all = (state.result.remarks || []).map(function (_, index) { return index; });
+      state.remarkSelection = this.checked ? all : [];
+      regenerateCalendar();
+    });
+    $('remark-list').addEventListener('change', function (event) {
+      var input = event.target.closest('[data-remark-select]');
+      if (!input || !state.result) return;
+      var index = Number(input.dataset.remarkSelect);
+      var selection = new Set(state.remarkSelection || []);
+      if (input.checked) selection.add(index);
+      else selection.delete(index);
+      state.remarkSelection = Array.from(selection).sort(function (a, b) { return a - b; });
+      regenerateCalendar();
+    });
     $('remark-list').addEventListener('click', function (event) {
       var target = event.target.closest('[data-remark-index]');
       if (target) openRemarkEditor(target.dataset.remarkIndex);
@@ -4342,6 +4430,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   init();
 }());
+
+
+
+
+
 
 
 
@@ -4561,7 +4654,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     <dt>「需要留意」提示地点为空？</dt>
     <dd>教务表里那一格本来就没写地点，日历照常生成，只是地点空着。点提示右侧的「定位并修改」会跳到对应课程卡并打开编辑，可以直接补上教室。</dd>
     <dt>表底「备注」里的公选/实践课怎么办？</dt>
-    <dd>这些课在原表里只有课程名和周次，没有具体节次和时间。工具会把它们单独列在「课程汇总」的「备注课程」里，有周次的按连续周次生成横跨的全天日程；没写周次的会进入「需要留意」，点「补周次」填上起止周后就能生成。如果整张表不需要备注课程，在左侧关闭「包含备注课程」即可，不会生成全天日程。如果备注课程实际有固定上课时间，可以在日历里再单独补具体课时。</dd>
+    <dd>这些课在原表里只有课程名和周次，没有具体节次和时间。工具会把它们单独列在「课程汇总」的「备注课程」里，有周次的按连续周次生成横跨的全天日程；没写周次的会进入「需要留意」，点「补周次」填上起止周后就能生成。开启「包含备注课程」后，可以在卡片里逐门勾选要生成的项目，没勾的不会写入日历；也可以点「全选备注课程」一次控制。如果整张表不需要备注课程，在左侧关闭「包含备注课程」即可，不会生成全天日程。如果备注课程实际有固定上课时间，可以在日历里再单独补具体课时。</dd>
     <dt>时间冲突是什么？</dt>
     <dd>同一时间排了两门课。工具不会强行合并，会单独列出来让你核对。</dd>
     <dt>课表会被上传吗？</dt>
