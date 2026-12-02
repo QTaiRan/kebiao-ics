@@ -194,6 +194,34 @@ button { color: inherit; }
 button, .drop-zone, .tab { -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 
+.inapp-banner {
+  position: relative;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px max(16px, calc((100vw - 1420px) / 2));
+  border-bottom: 1px solid var(--amber-line);
+  background: var(--amber-soft);
+  color: var(--ink);
+}
+.inapp-banner-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.inapp-banner-copy strong { font-size: 12px; }
+.inapp-banner-copy span { color: var(--muted-strong); font-size: 10px; line-height: 1.45; }
+.inapp-banner-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.inapp-banner .button { min-height: 34px; padding: 0 12px; font-size: 11px; }
+.inapp-banner .icon-button { width: 34px; height: 34px; }
+.inapp-url { width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--input-line); border-radius: 8px; background: var(--input); color: var(--ink); font-size: 12px; }
+.inapp-dialog .android-import-body { padding-bottom: 4px; }
+@media (max-width: 640px) {
+  .inapp-banner { flex-direction: column; align-items: stretch; gap: 7px; padding: 9px 12px; }
+  .inapp-banner-copy span { font-size: 9px; }
+  .inapp-banner-actions { justify-content: flex-end; }
+  .inapp-banner .button { min-height: 32px; padding: 0 10px; }
+}
+
+
 .topbar {
   height: 62px;
   padding: 0 max(28px, calc((100vw - 1420px) / 2));
@@ -682,6 +710,16 @@ td:last-child, th:last-child { padding-right: 20px; }
 </style>
 </head>
 <body>
+  <div id="inapp-banner" class="inapp-banner" role="note" hidden>
+    <div class="inapp-banner-copy">
+      <strong>当前在 App 内置浏览器中</strong>
+      <span>下载 .ics 会被 App 拦截。请点右上角「···」→「在浏览器打开」，或复制链接到 Chrome / Edge。</span>
+    </div>
+    <div class="inapp-banner-actions">
+      <button id="inapp-copy" class="button secondary" type="button">复制链接</button>
+      <button id="inapp-dismiss" class="icon-button" type="button" aria-label="关闭提示">×</button>
+    </div>
+  </div>
   <header class="topbar">
     <a class="brand" href="#" aria-label="课表日历首页">
       <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
@@ -1006,6 +1044,23 @@ td:last-child, th:last-child { padding-right: 20px; }
       <button id="android-import-download" class="button primary" type="button">下载 .ics</button>
     </div>
   </dialog>
+
+  <dialog id="inapp-dialog" class="android-import-dialog inapp-dialog" aria-labelledby="inapp-title">
+    <div class="dialog-heading">
+      <h2 id="inapp-title">请用系统浏览器打开</h2>
+      <button id="inapp-dialog-close-x" class="icon-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="android-import-body">
+      <p class="android-import-lead">豆包、微信等 App 的内置浏览器会拦截 .ics 下载，并弹出无法关闭的“点击重试”。请复制下面的网址，粘贴到 Chrome、Edge 或手机自带浏览器打开。</p>
+      <input id="inapp-url" class="inapp-url" type="text" readonly aria-label="页面链接">
+      <p class="android-import-note">也可以点右上角「···」，选择「在浏览器打开」或「复制链接」。</p>
+    </div>
+    <div class="dialog-actions android-import-actions">
+      <button id="inapp-dialog-close" class="button secondary" type="button">关闭</button>
+      <button id="inapp-dialog-copy" class="button primary" type="button">复制链接</button>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" hidden></div>
   <script>
 /*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
@@ -3548,6 +3603,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   function downloadICS() {
     if (!state.calendar) return false;
+    if (isInAppBrowser()) {
+      showInAppHelp();
+      return false;
+    }
     var filename = fileName();
     try {
       if (detectPlatform() === 'android') saveDataUrl(icsDownloadUrl(), filename);
@@ -3559,6 +3618,83 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }
     toast('已发起下载：' + filename + '（' + state.calendar.eventCount + ' 条），请以下载通知或下载记录为准');
     return true;
+  }
+
+  function isInAppBrowser() {
+    var ua = navigator.userAgent || '';
+    var mobile = /Android|iPhone|iPad|iPod/i.test(ua);
+    if (!mobile) return false;
+    if (/BytedanceWebview|Doubao|aweme|MicroMessenger|QQ\/|Weibo|baiduboxapp|AlipayClient|DingTalk|Lark|Feishu/i.test(ua)) return true;
+    return /Android/i.test(ua) && /;\s*wv\)/i.test(ua);
+  }
+
+  function pageUrl() {
+    return location.origin + location.pathname;
+  }
+
+  function copyText(value, done) {
+    var fallback = function () {
+      var input = document.createElement('textarea');
+      input.value = value;
+      input.setAttribute('readonly', '');
+      input.style.position = 'fixed';
+      input.style.top = '-1000px';
+      input.style.opacity = '0';
+      document.body.appendChild(input);
+      input.select();
+      input.setSelectionRange(0, input.value.length);
+      var copied = false;
+      try { copied = document.execCommand('copy'); } catch (_) {}
+      input.remove();
+      if (copied && done) done();
+      else if (done) done(false);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        var pending = navigator.clipboard.writeText(value);
+        if (pending && typeof pending.then === 'function') {
+          pending.then(function () { if (done) done(true); }, fallback);
+          return;
+        }
+      } catch (_) {}
+    }
+    fallback();
+  }
+
+  function copyPageUrl() {
+    copyText(pageUrl(), function (ok) {
+      if (ok === false) toast('复制失败，请长按输入框里的链接手动复制');
+      else toast('链接已复制，请粘贴到 Chrome / Edge 或手机自带浏览器打开');
+    });
+  }
+
+  function showInAppHelp() {
+    closeAndroidImportDialog();
+    var dialog = $('inapp-dialog');
+    var input = $('inapp-url');
+    if (input) input.value = pageUrl();
+    if (dialog && typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+      return;
+    }
+    toast('请复制链接到 Chrome / Edge 打开：' + pageUrl());
+  }
+
+  function initInAppNotice() {
+    if (!isInAppBrowser()) return;
+    var banner = $('inapp-banner');
+    if (!banner) return;
+    banner.hidden = false;
+    var copy = $('inapp-copy');
+    var dismiss = $('inapp-dismiss');
+    if (copy) copy.addEventListener('click', copyPageUrl);
+    if (dismiss) dismiss.addEventListener('click', function () { banner.hidden = true; });
+    var close = $('inapp-dialog-close');
+    var closeX = $('inapp-dialog-close-x');
+    var dialogCopy = $('inapp-dialog-copy');
+    if (close) close.addEventListener('click', function () { var dialog = $('inapp-dialog'); if (dialog) dialog.close(); });
+    if (closeX) closeX.addEventListener('click', function () { var dialog = $('inapp-dialog'); if (dialog) dialog.close(); });
+    if (dialogCopy) dialogCopy.addEventListener('click', copyPageUrl);
   }
 
   function detectPlatform() {
@@ -3640,6 +3776,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   function addToCalendar() {
     if (!state.calendar) return;
+    if (isInAppBrowser()) {
+      showInAppHelp();
+      return;
+    }
     var blob = icsBlob();
     var platform = detectPlatform();
     if (platform === 'ios' || platform === 'macos') {
@@ -4602,6 +4742,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     initTheme();
     renderSelfStudyInputs();
     bindEvents();
+    initInAppNotice();
     renderPlatformHint();
     $('first-monday').value = '';
     syncMondayDisplay();
@@ -4850,6 +4991,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       <li>本工具是纯静态网页，不会自动同步教务系统。调课、换课、停课、补课等请以老师和教务通知为准；课表变化后重新导出并导入。</li>
       <li>仅适用于成都大学教务系统导出的学生课表（.xls / .xlsx）；其他学校、其他格式或改过表格结构的文件可能无法识别。</li>
       <li>第 1 周和备注课程周次要按校历核对；节假日、调休、临时加课不会自动处理。</li>
+      <li>不要在豆包、微信等 App 的内置浏览器里直接下载 .ics，App 会拦截并可能弹出关不掉的「点击重试」。请点右上角「···」→「在浏览器打开」，或把页面链接复制到 Chrome、Edge、手机自带浏览器后再下载。</li>
       <li>重复导入同一份课表会在日历里叠加，不会自动覆盖；换学期或改课表后，建议先删掉旧课表再导入。</li>
       <li>首周记忆只保存在当前浏览器，换浏览器或清理缓存后需要重新选择。</li>
     </ul>
