@@ -1044,6 +1044,20 @@ td:last-child, th:last-child { padding-right: 20px; }
   </dialog>
 
 
+  <dialog id="download-confirm-dialog" class="android-import-dialog" aria-labelledby="download-confirm-title">
+    <div class="dialog-heading">
+      <h2 id="download-confirm-title">下载可能没有效果</h2>
+      <button id="download-confirm-close-x" class="icon-button" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="android-import-body">
+      <p class="android-import-lead">当前在 App 内置浏览器中，.ics 下载可能被 App 拦截，点了没有反应。推荐复制链接到 Chrome、Edge 或手机自带浏览器下载。</p>
+      <p class="android-import-note">如果你仍想在这里试，点“仍然下载”会继续进入下载流程。</p>
+    </div>
+    <div class="dialog-actions android-import-actions">
+      <button id="download-confirm-copy" class="button secondary" type="button">复制链接</button>
+      <button id="download-confirm-ok" class="button primary" type="button">仍然下载</button>
+    </div>
+  </dialog>
   <div id="toast" class="toast" role="status" hidden></div>
   <script>
 /*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
@@ -3488,6 +3502,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   window.addEventListener('pageshow', function () { setBusy(false); });
 
   var pngPending = null;
+  var pendingDownload = null;
 
   function makePngFile(blob, name) {
     try { return new File([blob], name, { type: 'image/png' }); }
@@ -3584,8 +3599,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }
   }
 
-  function downloadICS() {
-    if (!state.calendar) return false;
+  function performDownload() {
     var filename = fileName();
     try {
       if (detectPlatform() === 'android') saveDataUrl(icsDownloadUrl(), filename);
@@ -3597,6 +3611,36 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }
     toast('已发起下载：' + filename + '（' + state.calendar.eventCount + ' 条），请以下载通知或下载记录为准');
     return true;
+  }
+
+  function showDownloadConfirm(onProceed) {
+    var dialog = $('download-confirm-dialog');
+    if (!dialog || typeof dialog.showModal !== 'function') {
+      onProceed();
+      return;
+    }
+    pendingDownload = onProceed;
+    try {
+      if (!dialog.open) dialog.showModal();
+    } catch (error) {
+      console.warn('download confirm dialog failed', error);
+      pendingDownload = null;
+      onProceed();
+    }
+  }
+
+  function downloadICS(onDone) {
+    if (!state.calendar) return false;
+    if (isInAppBrowser()) {
+      showDownloadConfirm(function () {
+        var ok = performDownload();
+        if (onDone) onDone(ok);
+      });
+      return 'pending';
+    }
+    var ok = performDownload();
+    if (onDone) onDone(ok);
+    return ok;
   }
 
   function isInAppBrowser() {
@@ -3656,6 +3700,32 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var dismiss = $('inapp-dismiss');
     if (copy) copy.addEventListener('click', copyPageUrl);
     if (dismiss) dismiss.addEventListener('click', function () { banner.hidden = true; });
+  }
+
+  function initDownloadConfirm() {
+    var dialog = $('download-confirm-dialog');
+    if (!dialog) return;
+    var ok = $('download-confirm-ok');
+    var copy = $('download-confirm-copy');
+    var close = $('download-confirm-close-x');
+    var closeDialog = function () {
+      pendingDownload = null;
+      if (dialog.open && typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    };
+    if (ok) ok.addEventListener('click', function () {
+      var proceed = pendingDownload;
+      pendingDownload = null;
+      if (dialog.open && typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+      if (proceed) proceed();
+    });
+    if (copy) copy.addEventListener('click', copyPageUrl);
+    if (close) close.addEventListener('click', closeDialog);
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) closeDialog();
+    });
+    dialog.addEventListener('close', function () { pendingDownload = null; });
   }
 
   function detectPlatform() {
@@ -3718,20 +3788,26 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if (lead) lead.textContent = '日历尚未生成，请关闭后重新导入课表。';
       return;
     }
-    if (!downloadICS()) {
-      if (lead) lead.textContent = '未能发起下载。若浏览器提示已拦截，请允许本站下载后点“重试”，或再点一次“下载 .ics”；仍不行请改用系统浏览器。';
-      return;
-    }
-    if (lead) lead.textContent = '已发起下载。请在下载通知或浏览器下载记录中确认文件；若没有记录，请再次下载或改用系统浏览器。';
-    if (download) {
-      download.textContent = '再次下载';
-      download.classList.remove('primary');
-      download.classList.add('secondary');
-    }
-    if (cancel) {
-      cancel.textContent = '关闭';
-      cancel.classList.remove('secondary');
-      cancel.classList.add('primary');
+    var result = downloadICS(function (ok) {
+      if (!lead) return;
+      if (!ok) {
+        lead.textContent = '未能发起下载。若浏览器提示已拦截，请允许本站下载后点“重试”，或再点一次“下载 .ics”；仍不行请改用系统浏览器。';
+        return;
+      }
+      lead.textContent = '已发起下载。请在下载通知或浏览器下载记录中确认文件；若没有记录，请再次下载或改用系统浏览器。';
+      if (download) {
+        download.textContent = '再次下载';
+        download.classList.remove('primary');
+        download.classList.add('secondary');
+      }
+      if (cancel) {
+        cancel.textContent = '关闭';
+        cancel.classList.remove('secondary');
+        cancel.classList.add('primary');
+      }
+    });
+    if (result === false && lead) {
+      lead.textContent = '未能发起下载。若浏览器提示已拦截，请允许本站下载后点“重试”，或再点一次“下载 .ics”；仍不行请改用系统浏览器。';
     }
   }
 
@@ -4700,6 +4776,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     renderSelfStudyInputs();
     bindEvents();
     initInAppNotice();
+    initDownloadConfirm();
     renderPlatformHint();
     $('first-monday').value = '';
     syncMondayDisplay();
