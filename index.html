@@ -2555,10 +2555,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     state.toastTimer = setTimeout(function () { $('toast').hidden = true; }, 3400);
   }
 
+  var busyWatchdog = 0;
+
   function setBusy(busy) {
+    clearTimeout(busyWatchdog);
     state.busy = busy;
     $('loading-bar').hidden = !busy;
     $('drop-zone').setAttribute('aria-busy', String(busy));
+    if (busy) {
+      // 任何异步读取或解析异常都不能把加载条永久留在页面上。
+      busyWatchdog = setTimeout(function () { setBusy(false); }, 20000);
+    }
   }
 
   function clearError() {
@@ -3384,19 +3391,47 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function icsBlob() { return new Blob([state.calendar.ics], { type: 'text/calendar;charset=utf-8' }); }
   function fileName() { return (state.result.semester || '课程表').replace(/[\\/:*?"<>|]/g, '-') + ' 课程表.ics'; }
 
+  var DOWNLOAD_URL_TTL = 30 * 60 * 1000;
+  var downloadUrls = [];
+
+  function releaseDownloadUrl(url) {
+    var index = downloadUrls.indexOf(url);
+    if (index >= 0) downloadUrls.splice(index, 1);
+    try { URL.revokeObjectURL(url); } catch (_) {}
+  }
+
+  function keepDownloadUrl(url) {
+    downloadUrls.push(url);
+    setTimeout(function () { releaseDownloadUrl(url); }, DOWNLOAD_URL_TTL);
+  }
+
+  function releaseAllDownloadUrls() {
+    var urls = downloadUrls.slice();
+    downloadUrls.length = 0;
+    urls.forEach(function (url) {
+      try { URL.revokeObjectURL(url); } catch (_) {}
+    });
+  }
+
   function saveBlob(blob, name) {
     var url = URL.createObjectURL(blob);
+    // 浏览器拦截下载后，下载气泡里的“重试”仍会复用这个 Blob URL。
+    // 过早 revoke 会让重试一直转圈，所以保留到页面关闭或 30 分钟后。
+    keepDownloadUrl(url);
     var link = document.createElement('a');
     link.href = url;
     link.download = name;
+    link.rel = 'noopener';
     try {
       document.body.appendChild(link);
       link.click();
     } finally {
       link.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
     }
   }
+
+  window.addEventListener('pagehide', releaseAllDownloadUrls);
+  window.addEventListener('pageshow', function () { setBusy(false); });
 
   var pngPending = null;
 
@@ -3502,7 +3537,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       saveBlob(icsBlob(), filename);
     } catch (error) {
       console.warn('ICS download failed', error);
-      toast('未能发起下载，请检查浏览器下载设置或改用系统浏览器重试');
+      toast('未能发起下载。若浏览器提示已拦截，请允许下载后点“重试”，或再点一次下载按钮');
       return false;
     }
     toast('已发起下载：' + filename + '（' + state.calendar.eventCount + ' 条），请以下载通知或下载记录为准');
@@ -3570,7 +3605,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       return;
     }
     if (!downloadICS()) {
-      if (lead) lead.textContent = '未能发起下载。请检查浏览器下载设置，或改用系统浏览器后重试。';
+      if (lead) lead.textContent = '未能发起下载。若浏览器提示已拦截，请允许本站下载后点“重试”，或再点一次“下载 .ics”；仍不行请改用系统浏览器。';
       return;
     }
     if (lead) lead.textContent = '已发起下载。请在下载通知或浏览器下载记录中确认文件；若没有记录，请再次下载或改用系统浏览器。';
@@ -3592,13 +3627,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var platform = detectPlatform();
     if (platform === 'ios' || platform === 'macos') {
       var url = URL.createObjectURL(blob);
+      keepDownloadUrl(url);
       var opened = window.open(url, '_blank');
       if (opened === null) {
-        URL.revokeObjectURL(url);
+        releaseDownloadUrl(url);
         toast('浏览器拦了新窗口，请改用下载 .ics');
         return;
       }
-      setTimeout(function () { URL.revokeObjectURL(url); }, 8000);
       toast(platform === 'ios' ? '若只显示文本，请改用下载 .ics' : '若未自动导入，请改用下载 .ics');
       return;
     }
