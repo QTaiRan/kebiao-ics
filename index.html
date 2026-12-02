@@ -3389,6 +3389,17 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
 
   function icsBlob() { return new Blob([state.calendar.ics], { type: 'text/calendar;charset=utf-8' }); }
+  function icsDownloadUrl() {
+    var text = state.calendar.ics;
+    try {
+      var bytes = new TextEncoder().encode(text);
+      var binary = '';
+      for (var i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+      return 'data:application/octet-stream;charset=utf-8;base64,' + btoa(binary);
+    } catch (error) {
+      return 'data:application/octet-stream;charset=utf-8,' + encodeURIComponent(text);
+    }
+  }
   function fileName() { return (state.result.semester || '课程表').replace(/[\\/:*?"<>|]/g, '-') + ' 课程表.ics'; }
 
   var DOWNLOAD_URL_TTL = 30 * 60 * 1000;
@@ -3411,6 +3422,19 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     // 浏览器拦截下载后，下载气泡里的“重试”仍会复用这个 Blob URL。
     // 过早 revoke 会让重试一直转圈，所以保留到页面关闭或 30 分钟后。
     keepDownloadUrl(url);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.rel = 'noopener';
+    try {
+      document.body.appendChild(link);
+      link.click();
+    } finally {
+      link.remove();
+    }
+  }
+
+  function saveDataUrl(url, name) {
     var link = document.createElement('a');
     link.href = url;
     link.download = name;
@@ -3526,7 +3550,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if (!state.calendar) return false;
     var filename = fileName();
     try {
-      saveBlob(icsBlob(), filename);
+      if (detectPlatform() === 'android') saveDataUrl(icsDownloadUrl(), filename);
+      else saveBlob(icsBlob(), filename);
     } catch (error) {
       console.warn('ICS download failed', error);
       toast('未能发起下载。若浏览器提示已拦截，请允许下载后点“重试”，或再点一次下载按钮');
