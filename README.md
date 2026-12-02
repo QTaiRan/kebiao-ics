@@ -35,7 +35,7 @@ vendor/xlsx.full.min.js
    - **包含早晚自习**：默认关闭；开启后填写对应教室，留空则不写地点。
    - **包含备注课程**：默认开启；关闭后不生成表底备注的全天日程，备注区也隐藏。开启时可在「备注课程」卡片里逐门勾选，只生成勾选的项目；「全选备注课程」可一次全选或全不选。
 4. 核对顶部四宫格、课程汇总的课时统计、可编辑课时明细、周视图、异常和自检清单。点击课时明细行或周视图课程卡片可微调；修改立即进入预览、课程统计和 ICS，“恢复原始”可撤销本次所有课程修改。
-5. 点击“添加到日历”：iOS / macOS 在点击事件中直接打开 `text/calendar;charset=utf-8` 的 Blob URL；若浏览器拦截，会立即提示改用“下载 .ics”。Android 弹出“导入到安卓日历”步骤框，点“下载 .ics”后从下载通知打开；Windows 等平台直接下载，文件名带学期。按钮旁会显示当前平台的简短操作提示。
+5. 点击“添加到日历”：iOS / macOS 在点击事件中直接打开 `text/calendar;charset=utf-8` 的 Blob URL；若浏览器拦截，会立即提示改用“下载 .ics”。Android 弹出“导入到安卓日历”步骤框，点“下载 .ics”后从下载通知打开；只有浏览器确实发起下载时才显示“已发起下载”，按钮变为“再次下载”，失败则显示“未能发起下载”，不会误报“文件已保存”；弹窗不可用时会直接回退到下载。Windows 等平台直接下载，文件名带学期。按钮旁会显示当前平台的简短操作提示。生成的 ICS 始终以完整的 `END:VCALENDAR` 收尾，兼容小米等严格日历。
 6. 周视图可单独导出 PNG；绘制使用本地 Canvas，不调用截图服务。
 
 ### 解析后微调
@@ -161,10 +161,10 @@ fs.writeFileSync('xskb.ics', calendar.ics, 'utf8');
 
 ```bash
 python build.py                  # 生成课表日历-单文件.html
-node tests/run-tests.js          # 117 项核心断言
-node tests/ui-static-tests.js    # 63 项界面静态约束
+node tests/run-tests.js          # 129 项核心断言
+node tests/ui-static-tests.js    # 73 项界面静态约束
 node tests/regression-tests.js   # 34 项边界输入回归
-node tests/feature-tests.js      # 281 项编辑、自习与统计断言
+node tests/feature-tests.js      # 282 项编辑、自习与统计断言
 node tests/compare-reference.js  # 单独比对真实课表与标准答案
 ```
 
@@ -176,7 +176,7 @@ XSKB_FILE=/path/xskb.xls XSKB_REFERENCE=/path/reference.ics node tests/run-tests
 
 10 份虚构工作簿保存在 `tests/fixtures/`，生成 ICS 和机器可读结果保存在 `output/`。实测汇总见 **`TEST_REPORT.md`**。项目不复制真实 `xskb.xls`，测试报告也不记录学生个人信息。发布 zip 不包含真实 `xskb*.xls`、`output/`、`chrome-prof`、调试脚本和截图。
 
-发布 zip 解压后可直接运行 `npm run test:release`（63 项界面静态 + 34 项边界回归）；`npm run test:all` 中的 117 项核心断言和 281 项功能断言需要真实课表与标准答案，按上面的 `XSKB_FILE` / `XSKB_REFERENCE` 准备后再跑。
+发布 zip 解压后可直接运行 `npm run test:release`（73 项界面静态 + 34 项边界回归）；`npm run test:all` 中的 129 项核心断言和 282 项功能断言需要真实课表与标准答案，按上面的 `XSKB_FILE` / `XSKB_REFERENCE` 准备后再跑。
 
 ## 已知限制
 
