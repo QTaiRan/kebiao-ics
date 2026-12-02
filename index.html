@@ -1050,8 +1050,8 @@ td:last-child, th:last-child { padding-right: 20px; }
       <button id="download-confirm-close-x" class="icon-button" type="button" aria-label="关闭">×</button>
     </div>
     <div class="android-import-body">
-      <p class="android-import-lead">当前在 App 内置浏览器中，.ics 下载可能被 App 拦截，点了没有反应。推荐复制链接到 Chrome、Edge 或手机自带浏览器下载。</p>
-      <p class="android-import-note">如果你仍想在这里试，点“仍然下载”会继续进入下载流程。</p>
+      <p id="download-confirm-lead" class="android-import-lead">当前在 App 内置浏览器中，.ics 下载可能被 App 拦截，点了没有反应。推荐复制链接到 Chrome、Edge 或手机自带浏览器下载。</p>
+      <p id="download-confirm-note" class="android-import-note">如果你仍想在这里试，点“仍然下载”会继续进入下载流程。</p>
     </div>
     <div class="dialog-actions android-import-actions">
       <button id="download-confirm-copy" class="button secondary" type="button">复制链接</button>
@@ -3502,7 +3502,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   window.addEventListener('pageshow', function () { setBusy(false); });
 
   var pngPending = null;
-  var pendingDownload = null;
+  var pendingConfirm = null;
+  var androidSkipDownloadConfirm = false;
 
   function makePngFile(blob, name) {
     try { return new File([blob], name, { type: 'image/png' }); }
@@ -3613,25 +3614,51 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return true;
   }
 
-  function showDownloadConfirm(onProceed) {
+  function showConfirmDialog(config, onProceed) {
     var dialog = $('download-confirm-dialog');
     if (!dialog || typeof dialog.showModal !== 'function') {
       onProceed();
       return;
     }
-    pendingDownload = onProceed;
+    var title = $('download-confirm-title');
+    var lead = $('download-confirm-lead');
+    var note = $('download-confirm-note');
+    var ok = $('download-confirm-ok');
+    if (title && config.title) title.textContent = config.title;
+    if (lead && config.lead) lead.textContent = config.lead;
+    if (note && config.note) note.textContent = config.note;
+    if (ok && config.ok) ok.textContent = config.ok;
+    pendingConfirm = onProceed;
     try {
       if (!dialog.open) dialog.showModal();
     } catch (error) {
-      console.warn('download confirm dialog failed', error);
-      pendingDownload = null;
+      console.warn('confirm dialog failed', error);
+      pendingConfirm = null;
       onProceed();
     }
   }
 
-  function downloadICS(onDone) {
+  function showDownloadConfirm(onProceed) {
+    showConfirmDialog({
+      title: '下载可能没有效果',
+      lead: '当前在 App 内置浏览器中，.ics 下载可能被 App 拦截，点了没有反应。推荐复制链接到 Chrome、Edge 或手机自带浏览器下载。',
+      note: '如果你仍想在这里试，点“仍然下载”会继续进入下载流程。',
+      ok: '仍然下载'
+    }, onProceed);
+  }
+
+  function showCalendarConfirm(onProceed) {
+    showConfirmDialog({
+      title: '添加到日历可能没有效果',
+      lead: '当前在 App 内置浏览器中，添加到日历可能被 App 拦截，点了没有反应。推荐复制链接到 Chrome、Edge 或手机自带浏览器打开。',
+      note: '如果你仍想在这里试，点“仍然添加”会继续进入添加流程。',
+      ok: '仍然添加'
+    }, onProceed);
+  }
+
+  function downloadICS(onDone, skipConfirm) {
     if (!state.calendar) return false;
-    if (isInAppBrowser()) {
+    if (isInAppBrowser() && !skipConfirm) {
       showDownloadConfirm(function () {
         var ok = performDownload();
         if (onDone) onDone(ok);
@@ -3709,13 +3736,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var copy = $('download-confirm-copy');
     var close = $('download-confirm-close-x');
     var closeDialog = function () {
-      pendingDownload = null;
+      pendingConfirm = null;
       if (dialog.open && typeof dialog.close === 'function') dialog.close();
       else dialog.removeAttribute('open');
     };
     if (ok) ok.addEventListener('click', function () {
-      var proceed = pendingDownload;
-      pendingDownload = null;
+      var proceed = pendingConfirm;
+      pendingConfirm = null;
       if (dialog.open && typeof dialog.close === 'function') dialog.close();
       else dialog.removeAttribute('open');
       if (proceed) proceed();
@@ -3725,7 +3752,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     dialog.addEventListener('click', function (event) {
       if (event.target === dialog) closeDialog();
     });
-    dialog.addEventListener('close', function () { pendingDownload = null; });
+    dialog.addEventListener('close', function () { pendingConfirm = null; });
   }
 
   function detectPlatform() {
@@ -3748,13 +3775,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('calendar-platform-hint').textContent = hints[detectPlatform()];
   }
 
-  function openAndroidImportDialog() {
+  function openAndroidImportDialog(skipDownloadConfirm) {
     var dialog = $('android-import-dialog');
     var lead = $('android-import-lead');
     var download = $('android-import-download');
     var cancel = $('android-import-cancel');
+    androidSkipDownloadConfirm = !!skipDownloadConfirm;
     if (!dialog || !lead || !download || !cancel || typeof dialog.showModal !== 'function') {
-      downloadICS();
+      downloadICS(null, androidSkipDownloadConfirm);
       return;
     }
     lead.textContent = '安卓浏览器不会直接打开日历，需要先把 .ics 存到手机，再从下载通知里打开。';
@@ -3769,12 +3797,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     } catch (error) {
       console.warn('Android import dialog failed', error);
       dialog.removeAttribute('open');
-      downloadICS();
+      downloadICS(null, androidSkipDownloadConfirm);
     }
   }
 
   function closeAndroidImportDialog() {
     var dialog = $('android-import-dialog');
+    androidSkipDownloadConfirm = false;
     if (!dialog) return;
     if (typeof dialog.close === 'function' && dialog.open) dialog.close();
     else dialog.removeAttribute('open');
@@ -3805,7 +3834,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         cancel.classList.remove('secondary');
         cancel.classList.add('primary');
       }
-    });
+    }, androidSkipDownloadConfirm);
     if (result === false && lead) {
       lead.textContent = '未能发起下载。若浏览器提示已拦截，请允许本站下载后点“重试”，或再点一次“下载 .ics”；仍不行请改用系统浏览器。';
     }
@@ -3813,6 +3842,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   function addToCalendar() {
     if (!state.calendar) return;
+    if (isInAppBrowser()) {
+      showCalendarConfirm(performAddToCalendar);
+      return;
+    }
+    performAddToCalendar();
+  }
+
+  function performAddToCalendar() {
     var blob = icsBlob();
     var platform = detectPlatform();
     if (platform === 'ios' || platform === 'macos') {
@@ -3828,7 +3865,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       return;
     }
     if (platform === 'android') {
-      openAndroidImportDialog();
+      openAndroidImportDialog(isInAppBrowser());
       return;
     }
     saveBlob(blob, fileName());
@@ -5025,7 +5062,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       <li>本工具是纯静态网页，不会自动同步教务系统。调课、换课、停课、补课等请以老师和教务通知为准；课表变化后重新导出并导入。</li>
       <li>仅适用于成都大学教务系统导出的学生课表（.xls / .xlsx）；其他学校、其他格式或改过表格结构的文件可能无法识别。</li>
       <li>第 1 周和备注课程周次要按校历核对；节假日、调休、临时加课不会自动处理。</li>
-      <li>建议优先用系统浏览器打开。豆包、微信等 App 的内置浏览器可能拦截 .ics 下载，甚至弹出关不掉的「点击重试」；遇到这种情况，请点右上角「···」→「在浏览器打开」，或把页面链接复制到 Chrome、Edge、手机自带浏览器后再下载。页面仍会保留下载和添加到日历按钮，不会阻止你继续操作。</li>
+      <li>建议优先用系统浏览器打开。豆包、微信等 App 的内置浏览器可能拦截 .ics 下载，甚至弹出关不掉的「点击重试」；遇到这种情况，请点右上角「···」→「在浏览器打开」，或把页面链接复制到 Chrome、Edge、手机自带浏览器后再下载。页面仍会保留下载和添加到日历按钮；点下载会先提示可能无效，点“仍然下载”就会继续进入下载流程；点“添加到日历”也会先提示可能无效，点“仍然添加”会继续进入添加流程，都不会强行阻止。</li>
       <li>重复导入同一份课表会在日历里叠加，不会自动覆盖；换学期或改课表后，建议先删掉旧课表再导入。</li>
       <li>首周记忆只保存在当前浏览器，换浏览器或清理缓存后需要重新选择。</li>
     </ul>
