@@ -1036,10 +1036,11 @@ td:last-child, th:last-child { padding-right: 20px; }
         <li><span>2</span><div><strong>点下载完成通知</strong><p>通知消失了，就去文件管理器的“下载”文件夹里找。</p></div></li>
         <li><span>3</span><div><strong>用常用日历 App 打开</strong><p>从下载通知或文件管理器点文件，选择你常用的日历 App 导入。</p></div></li>
       </ol>
-      <p class="android-import-note">导入后打开日历，随便点一节课，核对上课时间、地点和提醒。</p>
+      <p class="android-import-note">如果下载一直显示 0 B 或“连接中”，点“分享保存”，在系统面板里选“保存到文件”。导入后打开日历，随便点一节课，核对上课时间、地点和提醒。</p>
     </div>
     <div class="dialog-actions android-import-actions">
       <button id="android-import-cancel" class="button secondary" type="button">取消</button>
+      <button id="android-import-share" class="button secondary" type="button">分享保存</button>
       <button id="android-import-download" class="button primary" type="button">下载 .ics</button>
     </div>
   </dialog>
@@ -3442,17 +3443,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   }
 
   function icsBlob() { return new Blob([state.calendar.ics], { type: 'text/calendar;charset=utf-8' }); }
-  function icsDownloadUrl() {
-    var text = state.calendar.ics;
-    try {
-      var bytes = new TextEncoder().encode(text);
-      var binary = '';
-      for (var i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
-      return 'data:application/octet-stream;charset=utf-8;base64,' + btoa(binary);
-    } catch (error) {
-      return 'data:application/octet-stream;charset=utf-8,' + encodeURIComponent(text);
-    }
-  }
   function fileName() { return (state.result.semester || '课程表').replace(/[\\/:*?"<>|]/g, '-') + ' 课程表.ics'; }
 
   var DOWNLOAD_URL_TTL = 30 * 60 * 1000;
@@ -3487,18 +3477,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }
   }
 
-  function saveDataUrl(url, name) {
-    var link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.rel = 'noopener';
-    try {
-      document.body.appendChild(link);
-      link.click();
-    } finally {
-      link.remove();
-    }
-  }
 
   window.addEventListener('pageshow', function () { setBusy(false); });
 
@@ -3604,14 +3582,16 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function performDownload() {
     var filename = fileName();
     try {
-      if (detectPlatform() === 'android') saveDataUrl(icsDownloadUrl(), filename);
-      else saveBlob(icsBlob(), filename);
+      saveBlob(icsBlob(), filename);
     } catch (error) {
       console.warn('ICS download failed', error);
       toast('未能发起下载。若浏览器提示已拦截，请允许下载后点“重试”，或再点一次下载按钮');
       return false;
     }
-    toast('已发起下载：' + filename + '（' + state.calendar.eventCount + ' 条），请以下载通知或下载记录为准');
+    var hint = detectPlatform() === 'android'
+      ? '若通知栏一直显示 0 B 或“连接中”，请点“添加到日历”里的“分享保存”。'
+      : '请以下载通知或下载记录为准';
+    toast('已发起下载：' + filename + '（' + state.calendar.eventCount + ' 条），' + hint);
     return true;
   }
 
@@ -3808,6 +3788,39 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     if (!dialog) return;
     if (typeof dialog.close === 'function' && dialog.open) dialog.close();
     else dialog.removeAttribute('open');
+  }
+
+  function shareAndroidIcs() {
+    var lead = $('android-import-lead');
+    if (!state.calendar) {
+      if (lead) lead.textContent = '日历尚未生成，请关闭后重新导入课表。';
+      return;
+    }
+    var name = fileName();
+    var file;
+    try {
+      file = new File([state.calendar.ics], name, { type: 'text/calendar' });
+    } catch (error) {
+      if (lead) lead.textContent = '当前浏览器不支持分享保存，请点“下载 .ics”，或用系统浏览器打开本页。';
+      return;
+    }
+    if (!canSharePng(file)) {
+      if (lead) lead.textContent = '当前浏览器不支持分享保存，请点“下载 .ics”，或用系统浏览器打开本页。';
+      return;
+    }
+    try {
+      sharePng(file, name).then(function () {
+        if (lead) lead.textContent = '已打开系统分享面板，请选择“保存到文件”或你的日历 App。';
+      }).catch(function (error) {
+        if (error && error.name === 'AbortError') {
+          if (lead) lead.textContent = '已取消分享，仍可点“下载 .ics”或关闭弹窗。';
+          return;
+        }
+        if (lead) lead.textContent = '分享没有打开，请点“下载 .ics”，或用系统浏览器打开本页。';
+      });
+    } catch (error) {
+      if (lead) lead.textContent = '分享没有打开，请点“下载 .ics”，或用系统浏览器打开本页。';
+    }
   }
 
   function downloadAndroidIcs() {
@@ -4784,9 +4797,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var androidDialog = $('android-import-dialog');
     var androidClose = $('android-import-close');
     var androidCancel = $('android-import-cancel');
+    var androidShare = $('android-import-share');
     var androidDownload = $('android-import-download');
     if (androidClose) androidClose.addEventListener('click', closeAndroidImportDialog);
     if (androidCancel) androidCancel.addEventListener('click', closeAndroidImportDialog);
+    if (androidShare) androidShare.addEventListener('click', shareAndroidIcs);
     if (androidDownload) androidDownload.addEventListener('click', downloadAndroidIcs);
     if (androidDialog) {
       androidDialog.addEventListener('click', function (event) {
@@ -5027,7 +5042,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     <h2>在手机上导入</h2>
     <ul>
       <li>iPhone：下载后在「文件」App 里找到 .ics，点一下，选「添加到日历」。</li>
-      <li>安卓：点「添加到日历」后会看到“安卓需要先下载再导入”的提醒；按弹窗先下载 .ics，再点下载通知（或到文件管理器的「下载」里）打开，选择你常用的日历 App 导入。部分浏览器或日历不会自动弹出打开方式，需要手动去文件管理器点这个文件；如果常用的是 Google 日历，安卓版可能没有 ICS 导入入口，建议换系统日历或在电脑上导入。</li>
+      <li>安卓：点「添加到日历」后会看到“安卓需要先下载再导入”的提醒；按弹窗先下载 .ics，再点下载通知（或到文件管理器的「下载」里）打开，选择你常用的日历 App 导入。如果下载一直显示 0 B 或“连接中”，点弹窗里的“分享保存”，在系统面板里选“保存到文件”。部分浏览器或日历不会自动弹出打开方式，需要手动去文件管理器点这个文件；如果常用的是 Google 日历，安卓版可能没有 ICS 导入入口，建议换系统日历或在电脑上导入。</li>
       <li>如果没有看到下载通知，请查看浏览器下载记录，或改用系统浏览器重试；如果日历提示导入失败，请回本页重新生成最新 .ics，已经下载到手机的旧文件不会自动更新。</li>
       <li>导入后打开日历，随便点一节课，核对上课时间、地点和提醒。</li>
     </ul>
@@ -5044,7 +5059,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   <h2 class="faq-title">常见问题</h2>
   <dl>
     <dt>安卓点「添加到日历」为什么没有直接进日历？</dt>
-    <dd>安卓没有 iOS 那种系统级的 .ics 直接导入入口，浏览器通常会先把文件下载下来；部分浏览器或日历 App 会弹打开方式，但不保证。请先下载 .ics，再从下载通知或文件管理器的「下载」里用常用日历 App 打开。如果常用的是 Google 日历，安卓版可能没有 ICS 导入入口，建议换系统日历或在电脑上导入。</dd>
+    <dd>安卓没有 iOS 那种系统级的 .ics 直接导入入口，浏览器通常会先把文件下载下来；部分浏览器或日历 App 会弹打开方式，但不保证。请先下载 .ics，再从下载通知或文件管理器的「下载」里用常用日历 App 打开。如果下载一直显示 0 B 或“连接中”，点弹窗里的“分享保存”，在系统面板里选“保存到文件”。如果常用的是 Google 日历，安卓版可能没有 ICS 导入入口，建议换系统日历或在电脑上导入。</dd>
     <dt>导入后日历里出现两份课表？</dt>
     <dd>先把上一版删掉再导入。同一份表重复导入会叠加，不会自动覆盖。</dd>
     <dt>「需要留意」提示地点为空？</dt>
@@ -5065,7 +5080,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       <li>本工具是纯静态网页，不会自动同步教务系统。调课、换课、停课、补课等请以老师和教务通知为准；课表变化后重新导出并导入。</li>
       <li>仅适用于成都大学教务系统导出的学生课表（.xls / .xlsx）；其他学校、其他格式或改过表格结构的文件可能无法识别。</li>
       <li>第 1 周和备注课程周次要按校历核对；节假日、调休、临时加课不会自动处理。</li>
-      <li>建议优先用系统浏览器打开。豆包、微信等 App 的内置浏览器可能拦截 .ics 下载，甚至弹出关不掉的「点击重试」；遇到这种情况，请点右上角「···」→「在浏览器打开」，或把页面链接复制到 Chrome、Edge、手机自带浏览器后再下载。页面仍会保留下载和添加到日历按钮；点下载会先提示可能无效，点“仍然下载”就会继续进入下载流程；点“添加到日历”也会先提示可能无效，点“仍然添加”会继续进入添加流程。安卓还会进一步提示“可能只能先下载再导入”，不会强行阻止。</li>
+      <li>建议优先用系统浏览器打开。豆包、微信等 App 的内置浏览器可能拦截 .ics 下载，甚至弹出关不掉的「点击重试」；遇到这种情况，请点右上角「···」→「在浏览器打开」，或把页面链接复制到 Chrome、Edge、手机自带浏览器后再下载。页面仍会保留下载和添加到日历按钮；点下载会先提示可能无效，点“仍然下载”就会继续进入下载流程；点“添加到日历”也会先提示可能无效，点“仍然添加”会继续进入添加流程。安卓还会进一步提示“可能只能先下载再导入”，不会强行阻止；如果下载一直 0 B 或“连接中”，用弹窗里的“分享保存”存到文件。</li>
       <li>重复导入同一份课表会在日历里叠加，不会自动覆盖；换学期或改课表后，建议先删掉旧课表再导入。</li>
       <li>首周记忆只保存在当前浏览器，换浏览器或清理缓存后需要重新选择。</li>
     </ul>
