@@ -3405,13 +3405,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     setTimeout(function () { releaseDownloadUrl(url); }, DOWNLOAD_URL_TTL);
   }
 
-  function releaseAllDownloadUrls() {
-    var urls = downloadUrls.slice();
-    downloadUrls.length = 0;
-    urls.forEach(function (url) {
-      try { URL.revokeObjectURL(url); } catch (_) {}
-    });
-  }
 
   function saveBlob(blob, name) {
     var url = URL.createObjectURL(blob);
@@ -3430,7 +3423,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     }
   }
 
-  window.addEventListener('pagehide', releaseAllDownloadUrls);
   window.addEventListener('pageshow', function () { setBusy(false); });
 
   var pngPending = null;
