@@ -596,6 +596,7 @@ td:last-child, th:last-child { padding-right: 20px; }
 .android-import-dialog .dialog-heading .icon-button { min-width: 44px; min-height: 44px; }
 .android-import-body { min-height: 0; flex: 1 1 auto; padding: 15px 22px 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .android-import-lead { margin: 0 0 14px; color: var(--ink-soft); font-size: 12px; line-height: 1.65; }
+.android-import-warning { padding: 10px 12px; border: 1px solid var(--primary); border-radius: 9px; background: var(--primary-soft); color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.6; }
 .android-import-steps { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; }
 .android-import-steps li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-subtle); }
 .android-import-steps li > span { display: grid; place-items: center; flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-size: 10px; font-weight: 800; }
@@ -1025,15 +1026,15 @@ td:last-child, th:last-child { padding-right: 20px; }
 
   <dialog id="android-import-dialog" class="android-import-dialog" aria-labelledby="android-import-title" aria-describedby="android-import-lead">
     <div class="dialog-heading">
-      <h2 id="android-import-title">导入到安卓日历</h2>
+      <h2 id="android-import-title">安卓需要先下载再导入</h2>
       <button id="android-import-close" class="icon-button" type="button" aria-label="关闭">×</button>
     </div>
     <div class="android-import-body">
-      <p id="android-import-lead" class="android-import-lead" aria-live="polite">安卓浏览器不会直接打开日历，需要先把 .ics 存到手机，再从下载通知里打开。</p>
+      <p id="android-import-lead" class="android-import-lead android-import-warning" role="alert">注意：安卓设备可能只能先下载再导入，直接点击导入没有反应。请下载 .ics 后，用你常用的日历 App 打开。</p>
       <ol class="android-import-steps">
         <li><span>1</span><div><strong>下载日历文件</strong><p>点下面的“下载 .ics”，文件名会带上学期。</p></div></li>
         <li><span>2</span><div><strong>点下载完成通知</strong><p>通知消失了，就去文件管理器的“下载”文件夹里找。</p></div></li>
-        <li><span>3</span><div><strong>选择“日历”打开</strong><p>系统会弹出“用日历打开 / 选择应用”，确认导入即可。</p></div></li>
+        <li><span>3</span><div><strong>用常用日历 App 打开</strong><p>从下载通知或文件管理器点文件，选择你常用的日历 App 导入。</p></div></li>
       </ol>
       <p class="android-import-note">导入后打开日历，随便点一节课，核对上课时间、地点和提醒。</p>
     </div>
@@ -3785,7 +3786,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       downloadICS(null, androidSkipDownloadConfirm);
       return;
     }
-    lead.textContent = '安卓浏览器不会直接打开日历，需要先把 .ics 存到手机，再从下载通知里打开。';
+    lead.textContent = '注意：安卓设备可能只能先下载再导入，直接点击导入没有反应。请下载 .ics 后，用你常用的日历 App 打开。';
     download.textContent = '下载 .ics';
     download.classList.remove('secondary');
     download.classList.add('primary');
@@ -5026,7 +5027,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     <h2>在手机上导入</h2>
     <ul>
       <li>iPhone：下载后在「文件」App 里找到 .ics，点一下，选「添加到日历」。</li>
-      <li>安卓：点「添加到日历」后按弹窗提示先下载 .ics，再点下载通知（或到文件管理器的「下载」里）打开，选择支持 ICS 的系统「日历」导入。</li>
+      <li>安卓：点「添加到日历」后会提示“可能只能先下载再导入，直接点击导入没有反应”；请按弹窗先下载 .ics，再点下载通知（或到文件管理器的「下载」里）打开，选择你常用的日历 App 导入。</li>
       <li>如果没有看到下载通知，请查看浏览器下载记录，或改用系统浏览器重试；如果日历提示导入失败，请回本页重新生成最新 .ics，已经下载到手机的旧文件不会自动更新。</li>
       <li>导入后打开日历，随便点一节课，核对上课时间、地点和提醒。</li>
     </ul>
