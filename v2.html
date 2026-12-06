@@ -244,6 +244,53 @@ button, .drop-zone, .tab { -webkit-tap-highlight-color: transparent; }
 .topbar-actions { display: flex; align-items: center; gap: 10px; }
 .help-link { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink-soft); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .help-link:hover { background: var(--row-hover); color: var(--ink); }
+.changelog-button { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink-soft); font: inherit; font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
+.changelog-button:hover { background: var(--row-hover); color: var(--ink); }
+.changelog-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.changelog-button svg { width: 15px; height: 15px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.changelog-dialog { width: min(620px, calc(100% - 28px)); max-height: min(88vh, 780px); padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--ink); box-shadow: var(--dialog-shadow); }
+.changelog-dialog[open] { display: flex; flex-direction: column; }
+.changelog-dialog::backdrop { background: var(--dialog-backdrop); backdrop-filter: blur(4px); }
+.changelog-head { position: relative; flex: 0 0 auto; padding: 24px 24px 18px; border-bottom: 1px solid var(--line-soft); background: linear-gradient(145deg, var(--accent-start), var(--panel) 72%); }
+.changelog-kicker { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-ink); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+.changelog-head h2 { margin: 9px 0 0; font-size: clamp(22px, 3.2vw, 27px); line-height: 1.25; letter-spacing: -.03em; }
+.changelog-head p { margin: 7px 0 0; padding-right: 34px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.changelog-close { position: absolute; top: 14px; right: 14px; width: 36px; height: 36px; display: grid; place-items: center; }
+.changelog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 24px 20px; overscroll-behavior: contain; }
+.changelog-list { list-style: none; margin: 0; padding: 0; }
+.changelog-entry { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 15px; padding: 17px 0 18px; border-bottom: 1px solid var(--line-soft); }
+.changelog-entry:last-child { padding-bottom: 4px; border-bottom: 0; }
+.changelog-date { position: relative; padding-top: 1px; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.changelog-date strong { display: block; color: var(--ink-soft); font-size: 17px; font-weight: 760; letter-spacing: -.03em; }
+.changelog-date span { display: block; margin-top: 1px; }
+.changelog-date em { display: inline-flex; margin-top: 6px; padding: 2px 6px; border-radius: 999px; background: var(--primary-soft); color: var(--primary-ink); font-size: 8px; font-style: normal; font-weight: 700; }
+.changelog-date::before { content: ""; position: absolute; right: -9px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.changelog-date::after { content: ""; position: absolute; right: -6.5px; top: 18px; bottom: -19px; width: 1px; background: var(--line-soft); }
+.changelog-entry.current .changelog-date::before { background: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.changelog-entry:last-child .changelog-date::after { display: none; }
+.changelog-entry-head { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-height: 22px; }
+.changelog-entry-head h3 { margin: 0; font-size: 14px; line-height: 1.4; letter-spacing: -.01em; }
+.changelog-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.changelog-badge { display: inline-flex; align-items: center; height: 19px; padding: 0 6px; border-radius: 999px; font-size: 8px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.changelog-badge.new { background: var(--primary-soft); color: var(--primary-ink); }
+.changelog-badge.improve { background: var(--green-soft); color: var(--green); }
+.changelog-badge.fix { background: var(--amber-soft); color: var(--amber-ink); }
+.changelog-content ul { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
+.changelog-content li { position: relative; padding-left: 11px; color: var(--muted-strong); font-size: 11.5px; line-height: 1.65; }
+.changelog-content li::before { content: ""; position: absolute; left: 0; top: .66em; width: 4px; height: 4px; border-radius: 50%; background: var(--line); }
+@media (max-width: 640px) {
+  .changelog-button { width: 36px; height: 36px; padding: 0; justify-content: center; }
+  .changelog-button-label { display: none; }
+}
+@media (max-width: 520px) {
+  .changelog-dialog { width: calc(100% - 20px); max-height: 92vh; border-radius: 16px; }
+  .changelog-head { padding: 20px 18px 15px; }
+  .changelog-close { top: 10px; right: 10px; }
+  .changelog-body { padding: 2px 18px 18px; }
+  .changelog-entry { grid-template-columns: 50px minmax(0, 1fr); gap: 12px; }
+  .changelog-date::before { right: -8px; }
+  .changelog-date::after { right: -5.5px; }
+}
 
 .page-shell { width: min(1420px, calc(100% - 56px)); max-width: 100%; margin: 0 auto; }
 .hero { padding: 34px 4px 30px; }
@@ -725,6 +772,10 @@ td:last-child, th:last-child { padding-right: 20px; }
       <span>课表日历</span>
     </a>
     <div class="topbar-actions">
+      <button id="changelog-button" class="changelog-button" type="button" aria-label="查看更新日志" aria-haspopup="dialog" aria-controls="changelog-dialog" title="查看更新日志">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        <span class="changelog-button-label">更新日志</span>
+      </button>
       <a class="help-link" id="guide-link" href="guide.html" target="_blank" rel="noopener">使用说明</a>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-label="主题：自动" title="主题：自动"></button>
     </div>
@@ -939,6 +990,124 @@ td:last-child, th:last-child { padding-right: 20px; }
   </main>
 
   <footer class="site-sign" aria-hidden="true">Powered by 覃泰然 · 机设25-2</footer>
+
+  <dialog id="changelog-dialog" class="changelog-dialog" aria-labelledby="changelog-title">
+    <div class="changelog-head">
+      <span class="changelog-kicker">更新日志</span>
+      <h2 id="changelog-title">一路更新到这里</h2>
+      <p>从第一版到现在的功能变化，按时间倒序排列。</p>
+      <button id="changelog-close" class="icon-button changelog-close" type="button" aria-label="关闭更新日志">×</button>
+    </div>
+    <div class="changelog-body">
+      <ol class="changelog-list">
+        <li class="changelog-entry current">
+          <div class="changelog-date"><strong>12.06</strong><span>2026</span><em>最新</em></div>
+          <div class="changelog-content">
+            <div class="changelog-entry-head"><h3>更新日志上线</h3><span class="changelog-tags"><span class="changelog-badge new">新增</span></span></div>
+            <ul>
+              <li>右上角新增「更新日志」入口，之后每次更新都能在这里回看。</li>
+            </ul>
+          </div>
+        </li>
+        <li class="changelog-entry">
+          <div class="changelog-date"><strong>12.02</strong><span>2026</span></div>
+          <div class="changelog-content">
+            <div class="changelog-entry-head"><h3>安卓下载和导入更稳</h3><span class="changelog-tags"><span class="changelog-badge fix">修复</span><span class="changelog-badge new">新增</span></span></div>
+            <ul>
+              <li>修复安卓下载 .ics 出现 0 B 或一直「连接中」的问题，改用 Blob 生成文件，并保留「分享保存」兜底。</li>
+              <li>新增安卓导入步骤说明：先下载，再从通知或文件管理器里用日历 App 打开。</li>
+              <li>在 App 内置浏览器里增加下载和「添加到日历」的确认提示，引导复制链接到系统浏览器。</li>
+            </ul>
+          </div>
+        </li>
+        <li class="changelog-entry">
+          <div class="changelog-date"><strong>12.01</strong><span>2026</span></div>
+          <div class="changelog-content">
+            <div class="changelog-entry-head"><h3>备注课程可以逐门选择</h3><span class="changelog-tags"><span class="changelog-badge new">新增</span><span class="changelog-badge improve">改进</span></span></div>
+            <ul>
+              <li>备注课程支持逐门勾选，想生成哪门就勾哪门。</li>
+              <li>新增安卓导入说明弹层，下载后怎么打开写得更清楚。</li>
+            </ul>
+          </div>
+        </li>
+        <li class="changelog-entry">
+          <div class="changelog-date"><strong>11.30</strong><span>2026</span></div>
+          <div class="changelog-content">
+            <div class="changelog-entry-head"><h3>第一次使用更顺</h3><span class="changelog-tags"><span class="changelog-badge new">新增</span><span class="changelog-badge improve">改进</span></span></div>
+            <ul>
+              <li>新增首次使用引导，用 4 步说明导入、填首周、检查周次和导出日历。</li>
+              <li>第 1 周周一改为必须填写，并在同一浏览器里记住；下次导入自动带出。</li>
+              <li>补充隐私提示，以及「静态数据、只适用成大课表」等注意事项。</li>
+            </ul>
+          </div>
+        </li>
+        <li class="changelog-entry">
+          <div class="changelog-date"><strong>11.29</strong><span>2026</span></div>
+          <div class="changelog-content">
+            <div class="changelog-entry-head"><h3>排行和日期框细节</h3><span class="changelog-tags"><span class="changelog-badge improve">改进</span><span class="changelog-badge fix">修复</span></span></div>
+            <ul>
+              <li>课程排行和教室排行支持展开更多。</li>
+              <li>修复桌面端点击日期框不弹日历的问题。</li>
+            </ul>
+          </div>
+        </li>
+        <li class="changelog-entry">
+          <div class="changelog-date"><strong>11.28</strong><span>2026</span></div>
+          <div class="changelog-content">
+            <div class="changelog-entry-head"><h3>备注课程和学期进度</h3><span class="changelog-tags"><span class="changelog-badge new">新增</span></span></div>
+            <ul>
+              <li>备注课程单独列出，可以补周次，并生成横跨这些周次的全天日程。</li>
+              <li>新增学期进度条和异常课程定位，问题课程更容易找到。</li>
+            </ul>
+          </div>
+        </li>
+        <li class="changelog-entry">
+          <div class="changelog-date"><strong>11.27</strong><span>2026</span></div>
+          <div class="changelog-content">
+            <div class="changelog-entry-head"><h3>学期总结和图片导出</h3><span class="changelog-tags"><span class="changelog-badge new">新增</span></span></div>
+            <ul>
+              <li>新增课程汇总：总课时、上课天数、早八和晚课统计、课程与教室排行。</li>
+              <li>支持导出学期总结长图并直接分享。</li>
+              <li>周视图支持手机竖屏和 16:9 图片导出，还能把全部周打包成 ZIP。</li>
+            </ul>
+          </div>
+        </li>
+        <li class="changelog-entry">
+          <div class="changelog-date"><strong>11.26</strong><span>2026</span></div>
+          <div class="changelog-content">
+            <div class="changelog-entry-head"><h3>课程微调和早晚自习</h3><span class="changelog-tags"><span class="changelog-badge new">新增</span><span class="changelog-badge improve">改进</span></span></div>
+            <ul>
+              <li>解析后可以修改课程名称、教师、地点、节次和周次。</li>
+              <li>支持添加早晚自习，共 10 个填写槽位。</li>
+              <li>使用说明第一步换成教务系统实拍图，并跟随浅色 / 深色主题切换。</li>
+            </ul>
+          </div>
+        </li>
+        <li class="changelog-entry">
+          <div class="changelog-date"><strong>11.24</strong><span>2026</span></div>
+          <div class="changelog-content">
+            <div class="changelog-entry-head"><h3>使用说明和首版上线</h3><span class="changelog-tags"><span class="changelog-badge new">新增</span><span class="changelog-badge improve">改进</span></span></div>
+            <ul>
+              <li>新增使用说明页，包含 5 步说明和实际截图，页头加入「使用说明」入口。</li>
+              <li>优化首周日期框、周次选择位置和手机端对齐。</li>
+              <li>单文件课表日历正式上线。</li>
+            </ul>
+          </div>
+        </li>
+        <li class="changelog-entry">
+          <div class="changelog-date"><strong>11.22</strong><span>2026</span></div>
+          <div class="changelog-content">
+            <div class="changelog-entry-head"><h3>第一个版本</h3><span class="changelog-tags"><span class="changelog-badge new">新增</span></span></div>
+            <ul>
+              <li>把教务课表 .xls 转成 ICS，单文件离线运行。</li>
+              <li>课程事件包含周次、节次和教室，同一学期 UID 不冲突。</li>
+              <li>修正开关与输入框的垂直对齐。</li>
+            </ul>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </dialog>
 
   <dialog id="welcome-dialog" class="welcome-dialog" aria-labelledby="welcome-title" aria-describedby="welcome-sub">
     <div class="welcome-top">
@@ -3170,6 +3339,22 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     $('remark-editor-error').hidden = true;
   }
 
+  function openChangelog() {
+    var dialog = $('changelog-dialog');
+    if (!dialog || dialog.open) return;
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    var body = dialog.querySelector('.changelog-body');
+    if (body) body.scrollTop = 0;
+  }
+
+  function closeChangelog() {
+    var dialog = $('changelog-dialog');
+    if (!dialog) return;
+    if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+    else dialog.removeAttribute('open');
+  }
+
   function welcomeSeen() {
     try { return window.localStorage.getItem(WELCOME_KEY) === '1'; } catch (_) { return false; }
   }
@@ -4688,6 +4873,15 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
     document.addEventListener('dragover', function (event) { event.preventDefault(); });
     document.addEventListener('drop', function (event) { event.preventDefault(); });
+    var changelogButton = $('changelog-button');
+    if (changelogButton) changelogButton.addEventListener('click', openChangelog);
+    var changelogDialog = $('changelog-dialog');
+    if (changelogDialog) {
+      $('changelog-close').addEventListener('click', closeChangelog);
+      changelogDialog.addEventListener('click', function (event) {
+        if (event.target === changelogDialog) closeChangelog();
+      });
+    }
     $('theme-toggle').addEventListener('click', function () {
       var next = { auto: 'light', light: 'dark', dark: 'auto' };
       applyTheme(next[themeMode]);
